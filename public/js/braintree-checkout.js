@@ -202,6 +202,12 @@ const BTCheckout = (() => {
         authorization: clientToken,
         container: "#dropin-container",
         dataCollector: true,
+        // 3D Secure: challenge card payments in-browser before the sale.
+        // Amount + billing address are passed at requestPaymentMethod() time
+        // (below) so the verification always uses the final total. Drop-in
+        // automatically SKIPS 3DS for non-card methods (Venmo / Apple Pay /
+        // device-tokenized Google Pay) since those are already authenticated.
+        threeDSecure: true,
         // Venmo (US mobile + desktop QR)
         venmo: { allowDesktop: true, paymentMethodUsage: "single_use" },
         // Google Pay (sandbox TEST environment)
@@ -262,10 +268,39 @@ const BTCheckout = (() => {
     btn.disabled = true;
     say("Requesting payment method…");
     try {
-      const payload = await dropinInstance.requestPaymentMethod();
+      // Pass 3DS params at request time: Drop-in runs the card challenge with
+      // the final amount + billing address, then returns a verified nonce.
+      // Richer billing/contact data => fewer step-up challenges (frictionless).
+      const payload = await dropinInstance.requestPaymentMethod({
+        threeDSecure: {
+          amount: (priced && priced.total) || "0.00",
+          email: val("fastlane-email") || undefined,
+          billingAddress: {
+            givenName: val("ship-first") || undefined,
+            surname: val("ship-last") || undefined,
+            streetAddress: val("ship-street") || undefined,
+            locality: val("ship-city") || undefined,
+            region: val("ship-state") || undefined,
+            postalCode: val("ship-zip") || undefined,
+            countryCodeAlpha2: "US"
+          }
+        }
+      });
+      // payload.threeDSecureInfo is present for card payments (undefined for
+      // wallets, which Drop-in did not 3DS-verify).
+      const tds = payload.threeDSecureInfo;
+      if (tds) {
+        say(
+          tds.liabilityShifted
+            ? "3D Secure passed — liability shifted. Completing payment…"
+            : "3D Secure attempted (liability not shifted). Completing payment…",
+          tds.liabilityShifted ? "success" : "info"
+        );
+      }
       await submitToServer(payload.nonce, payload.type, payload.deviceData);
     } catch (err) {
       console.error(err);
+      // Drop-in throws here if the buyer fails/cancels the 3DS challenge.
       say(`${err.message || "Please choose a payment method."}`, "error");
       btn.disabled = false;
     }

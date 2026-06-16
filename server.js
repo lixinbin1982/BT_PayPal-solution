@@ -99,6 +99,12 @@ const gateway = new braintree.BraintreeGateway({
   privateKey: process.env.BT_PRIVATE_KEY
 });
 
+// 3D Secure enforcement. false (default): attempt 3DS, record the outcome,
+// but still complete the sale even if liability didn't shift — keeps the
+// sandbox demo smooth. Set REQUIRE_3DS=true to have the gateway DECLINE any
+// card/Google Pay sale whose nonce isn't 3DS-authenticated.
+const REQUIRE_3DS = process.env.REQUIRE_3DS === "true";
+
 /* ------------------------------------------------------------------ */
 /*  App setup                                                          */
 /* ------------------------------------------------------------------ */
@@ -642,7 +648,16 @@ app.post("/api/braintree/checkout", async (req, res) => {
       paymentMethodNonce,
       deviceData,
       orderId: `LMX-${Date.now()}`,
-      options: { submitForSettlement: true }
+      options: {
+        submitForSettlement: true,
+        // 3D Secure: the nonce was already 3DS-verified in the browser
+        // (Drop-in card challenge / threeDSecure.verifyCard on Google Pay).
+        // required:true makes the gateway REJECT the sale unless liability
+        // shifted — off by default so the sandbox demo always completes; set
+        // REQUIRE_3DS=true to enforce. (Apple Pay nonces are already network-
+        // authenticated, so the gateway skips 3DS for them automatically.)
+        threeDSecure: { required: REQUIRE_3DS }
+      }
     };
     if (shipping && shipping.firstName) {
       saleRequest.shipping = {
@@ -659,6 +674,7 @@ app.post("/api/braintree/checkout", async (req, res) => {
     const result = await gateway.transaction.sale(saleRequest);
     if (result.success) {
       const t = result.transaction;
+      const tds = t.threeDSecureInfo;
       res.json({
         success: true,
         transaction: {
@@ -668,7 +684,19 @@ app.post("/api/braintree/checkout", async (req, res) => {
           currencyIsoCode: t.currencyIsoCode,
           paymentInstrumentType: t.paymentInstrumentType,
           cardType: t.creditCard ? t.creditCard.cardType : undefined,
-          last4: t.creditCard ? t.creditCard.last4 : undefined
+          last4: t.creditCard ? t.creditCard.last4 : undefined,
+          // 3DS outcome for the status page / API console. liabilityShifted
+          // true => the issuer authenticated the buyer and chargeback liability
+          // moved to the card network/issuer.
+          threeDSecure: tds
+            ? {
+                status: tds.status,
+                liabilityShifted: tds.liabilityShifted,
+                liabilityShiftPossible: tds.liabilityShiftPossible,
+                version: tds.threeDSecureVersion,
+                enrolled: tds.enrolled
+              }
+            : { status: "not_applicable" }
         }
       });
     } else {

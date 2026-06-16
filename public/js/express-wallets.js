@@ -18,6 +18,7 @@ const ExpressWallets = (() => {
   let getItems = null;
   let clientInstance = null;
   let deviceData = null;
+  let threeDSInstance = null; // lazily created Braintree 3D Secure component
   // "review": ECS continue flow -> merchant review page before the sale.
   // "direct": complete INSIDE the wallet sheet (shipping method picked via
   //           the sheet's callbacks), sale submitted right after authorize.
@@ -88,6 +89,66 @@ const ExpressWallets = (() => {
   async function finish(nonce, label, shipping, shippingMethod) {
     if (flow === "direct") return submitNonce(nonce, label, shipping, shippingMethod);
     return goToReview(nonce, label, shipping, shippingMethod);
+  }
+
+  /**
+   * 3D Secure for Google Pay. Braintree decrypts the Google token into a card
+   * nonce; we then run a 3DS verification on it. For Google Pay cards stored as
+   * device tokens (CRYPTOGRAM_3DS) the network already authenticated the buyer,
+   * so the lookup returns frictionless; PAN_ONLY cards may get a challenge.
+   * Returns the verified nonce (falls back to the original on any error so the
+   * demo still completes).
+   *
+   * NOTE: Apple Pay is deliberately NOT 3DS-verified — Apple Pay tokens are
+   * already network-authenticated with liability shifted, and Braintree does
+   * not run 3DS on them.
+   */
+  async function verify3DS(nonce, bin, amount, shipping, label) {
+    try {
+      if (!threeDSInstance) {
+        threeDSInstance = await braintree.threeDSecure.create({
+          version: 2,
+          client: clientInstance
+        });
+      }
+      const t0 = Date.now();
+      const result = await threeDSInstance.verifyCard({
+        nonce,
+        bin,
+        amount,
+        email: undefined,
+        billingAddress: {
+          givenName: shipping.firstName,
+          surname: shipping.lastName,
+          streetAddress: shipping.streetAddress,
+          locality: shipping.locality,
+          region: shipping.region,
+          postalCode: shipping.postalCode,
+          countryCodeAlpha2: shipping.countryCode || "US"
+        },
+        // No extra UI here — accept the lookup result (challenge presented
+        // automatically by the SDK when the issuer requires step-up).
+        onLookupComplete: (data, next) => next()
+      });
+      logStep(
+        "braintree.threeDSecure.verifyCard()",
+        "Braintree JS SDK (3D Secure 2)",
+        { step: "3DS. Verify the " + label + " card nonce before the sale.", bin, amount },
+        {
+          liabilityShifted: result.liabilityShifted,
+          liabilityShiftPossible: result.liabilityShiftPossible,
+          threeDSecureInfo: result.threeDSecureInfo,
+          verifiedNonce: result.nonce
+        },
+        Date.now() - t0,
+        "Browser (Braintree JS)",
+        "songbird/3DS directory server → issuer ACS (challenge if required)"
+      );
+      return result.nonce;
+    } catch (err) {
+      console.warn("3DS verification skipped:", err);
+      return nonce; // proceed with the un-stepped-up nonce
+    }
   }
 
   /**
@@ -319,7 +380,7 @@ const ExpressWallets = (() => {
             const nameParts = String(a.name || "Google Buyer").split(" ");
             const chosenOption =
               (paymentData.shippingOptionData && paymentData.shippingOptionData.id) || "standard";
-            await finish(result.nonce, "Google Pay", {
+            const shipping = {
               firstName: nameParts[0] || "Google",
               lastName: nameParts.slice(1).join(" ") || "Buyer",
               streetAddress: a.address1 || "",
@@ -328,7 +389,18 @@ const ExpressWallets = (() => {
               region: a.administrativeArea || "",
               postalCode: a.postalCode || "",
               countryCode: a.countryCode || "US"
-            }, chosenOption);
+            };
+            // 3D Secure on the Google Pay nonce before handing off. Re-price
+            // for the chosen address/option so 3DS verifies the final amount.
+            const finalPriced = await priceItems(shipping.region, chosenOption);
+            const verifiedNonce = await verify3DS(
+              result.nonce,
+              result.details && result.details.bin,
+              finalPriced.total,
+              shipping,
+              "Google Pay"
+            );
+            await finish(verifiedNonce, "Google Pay", shipping, chosenOption);
           } catch (err) {
             if (err && err.statusCode === "CANCELED") return; // buyer closed sheet
             console.error("Google Pay error:", err);
@@ -444,6 +516,9 @@ const ExpressWallets = (() => {
 
           session.onpaymentauthorized = async (event) => {
             try {
+              // No 3D Secure here on purpose: Apple Pay tokens are already
+              // network-authenticated (liability shifted), and Braintree does
+              // not run 3DS on Apple Pay nonces.
               const payload = await apInstance.tokenize({ token: event.payment.token });
               session.completePayment(ApplePaySession.STATUS_SUCCESS);
 
