@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PayPal JS SDK v6 · Pay Later Message Demo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      background: #f6f9fc;
+      color: #1a1a1a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+    .container { width: 100%; max-width: 560px; }
+    h1 { font-size: 1.4rem; margin-bottom: 2px; display: flex; align-items: center; gap: 8px; }
+    .sub { color: #6c757d; font-size: 0.9rem; margin-bottom: 24px; }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.04);
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+
+    .example-title { font-size: 0.95rem; font-weight: 700; margin-bottom: 2px; }
+    .example-sub { font-size: 0.78rem; color: #6c757d; margin-bottom: 14px; }
+
+    .product-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 8px 0; border-bottom: 1px solid #f0f0f0;
+    }
+    .product-row:last-of-type { border-bottom: none; }
+    .product-img {
+      width: 40px; height: 40px; background: #f0f0f0;
+      border-radius: 8px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 1.1rem;
+    }
+    .product-info { flex: 1; }
+    .product-name { font-size: 0.85rem; font-weight: 600; }
+    .product-price { font-size: 0.78rem; color: #666; }
+
+    .total-row {
+      display: flex; justify-content: space-between;
+      padding: 10px 0 6px; margin-top: 6px;
+      border-top: 2px solid #1a1a1a;
+    }
+    .total-row .label { font-weight: 700; font-size: 0.9rem; }
+    .total-row .amount { font-weight: 700; font-size: 1.1rem; color: #003087; }
+
+    .msg-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #fafbfc;
+      border-radius: 8px;
+      border: 1px dashed #dde1e6;
+    }
+    .msg-box .label {
+      font-size: 0.65rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.5px; color: #999; margin-bottom: 4px;
+    }
+
+    .layout-item {
+      padding: 12px 14px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      border-left: 3px solid #003087;
+      margin-bottom: 12px;
+    }
+    .layout-item h3 { font-size: 0.8rem; margin-bottom: 6px; }
+    .layout-item p { font-size: 0.72rem; color: #495057; }
+
+    .snippet {
+      background: #1a1a2e;
+      color: #e4e4e4;
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 0.74rem;
+      font-family: 'SF Mono', 'Monaco', 'Menlo', monospace;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    .note {
+      font-size: 0.78rem;
+      color: #6c757d;
+      padding: 12px 16px;
+      background: #fffbdd;
+      border: 1px solid #ffe58f;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    .note code { background: #fff3cd; padding: 1px 6px; border-radius: 3px; font-size: 0.76rem; }
+
+    .footer {
+      margin-top: 8px;
+      font-size: 0.7rem;
+      color: #adb5bd;
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.6rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: #003087;
+      color: #fff;
+      vertical-align: middle;
+      margin-left: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>💳 Pay Later Message <span class="badge">JS SDK v6</span></h1>
+    <p class="sub">Based on <a href="https://docs.paypal.ai/payments/methods/pay-later/get-started">docs.paypal.ai</a></p>
+
+    <div class="note">
+      🔧 Replace <code>clientId</code> with your PayPal Client ID<br>
+      🦞 Loads 2 scripts: <code>v6/core</code> + <code>v6/paypal-messages</code>
+    </div>
+
+    <!-- ===== 1. Product Page ===== -->
+    <div class="card">
+      <div class="example-title">🏷️ Product Page</div>
+      <div class="example-sub">Single item · Display below the Add to Cart button</div>
+      <div class="product-row">
+        <div class="product-img">📱</div>
+        <div class="product-info">
+          <div class="product-name">Smartphone Pro Max</div>
+          <div class="product-price">$999.00</div>
+        </div>
+      </div>
+      <div class="total-row">
+        <span class="label">Total</span>
+        <span class="amount">$999.00</span>
+      </div>
+      <div class="msg-box">
+        <div class="label">Pay Later Message</div>
+        <paypal-message id="msg-product"
+                        amount="999.00"
+                        currency-code="USD"
+                        buyer-country="US"
+                        placement="product"
+                        layout="text"
+                        logo-type="primary"
+                        logo-position="left"
+                        text-color="black"
+                        auto-bootstrap>
+        </paypal-message>
+      </div>
+    </div>
+
+    <!-- ===== 2. Cart Page ===== -->
+    <div class="card">
+      <div class="example-title">🛒 Cart Page</div>
+      <div class="example-sub">Multiple items · Display in the Shopping Cart summary</div>
+      <div class="product-row">
+        <div class="product-img">👟</div>
+        <div class="product-info">
+          <div class="product-name">Running Shoes</div>
+          <div class="product-price">$129.99</div>
+        </div>
+      </div>
+      <div class="product-row">
+        <div class="product-img">🎒</div>
+        <div class="product-info">
+          <div class="product-name">Sports Backpack</div>
+          <div class="product-price">$59.99</div>
+        </div>
+      </div>
+      <div class="product-row">
+        <div class="product-img">🧢</div>
+        <div class="product-info">
+          <div class="product-name">Limited Edition Cap</div>
+          <div class="product-price">$34.99</div>
+        </div>
+      </div>
+      <div class="total-row">
+        <span class="label">Cart Total</span>
+        <span class="amount">$224.97</span>
+      </div>
+      <div class="msg-box">
+        <div class="label">Pay Later Message</div>
+        <paypal-message id="msg-cart"
+                        amount="224.97"
+                        currency-code="USD"
+                        buyer-country="US"
+                        placement="cart"
+                        layout="text"
+                        logo-type="primary"
+                        logo-position="left"
+                        text-color="black"
+                        auto-bootstrap>
+        </paypal-message>
+      </div>
+    </div>
+
+    <!-- ===== 3. Layout Examples ===== -->
+    <div class="card">
+      <div class="example-title">🎨 Layout Styles</div>
+      <div class="example-sub">Different display options</div>
+
+      <div class="layout-item">
+        <h3>Text Layout (default)</h3>
+        <p>Shows "Pay in 4 interest-free payments of $X" — ideal for product pages</p>
+        <div style="margin-top:6px;">
+          <paypal-message amount="100.00"
+                          currency-code="USD"
+                          buyer-country="US"
+                          placement="product"
+                          layout="text"
+                          logo-type="primary"
+                          logo-position="left"
+                          text-color="black"
+                          auto-bootstrap>
+          </paypal-message>
+        </div>
+      </div>
+
+      <div class="layout-item">
+        <h3>Flex Banner (blue)</h3>
+        <p>Full-width banner, great for cart/checkout pages. Supports longer terms (6-36 months).</p>
+        <div style="margin-top:6px;">
+          <paypal-message amount="500.00"
+                          currency-code="USD"
+                          buyer-country="US"
+                          placement="cart"
+                          layout="flex"
+                          color="blue"
+                          ratio="20x1"
+                          text-color="white"
+                          auto-bootstrap>
+          </paypal-message>
+        </div>
+      </div>
+
+      <div class="layout-item">
+        <h3>Flex Banner (white, no border)</h3>
+        <p>White background with black text — blends with most site designs</p>
+        <div style="margin-top:6px;">
+          <paypal-message amount="200.00"
+                          currency-code="USD"
+                          buyer-country="US"
+                          placement="cart"
+                          layout="flex"
+                          color="white-no-border"
+                          ratio="8x1"
+                          text-color="black"
+                          auto-bootstrap>
+          </paypal-message>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 4. Code Snippet ===== -->
+    <div class="card" style="background:#f8f9fa; border:2px dashed #dde1e6;">
+      <div class="example-title">📋 Copy &amp; Paste</div>
+      <div class="example-sub">JS SDK v6 — follows docs.paypal.ai</div>
+      <div class="snippet">&lt;!-- 1. Load JS SDK v6 — requires both scripts --&gt;
+&lt;script src="https://www.paypal.com/web-sdk/v6/core"&gt;&lt;/script&gt;
+&lt;script src="https://www.paypal.com/web-sdk/v6/paypal-messages"&gt;&lt;/script&gt;
+
+&lt;script&gt;
+  // 2. Initialize SDK instance with your client ID
+  (async function() {
+    const sdk = await window.paypal.createInstance({
+      clientId: "YOUR_CLIENT_ID",
+      components: ["paypal-messages"],
+    });
+
+    // 3. Create PayPal Messages instance
+    const messages = sdk.createPayPalMessages({
+      currencyCode: "USD",
+    });
+  })();
+&lt;/script&gt;
+
+&lt;!-- 4. Add paypal-message web components to your page --&gt;
+&lt;paypal-message amount="99.00"
+                currency-code="USD"
+                buyer-country="US"
+                placement="product"
+                layout="text"
+                logo-type="primary"
+                logo-position="left"
+                text-color="black"
+                auto-bootstrap&gt;
+&lt;/paypal-message&gt;
+
+&lt;paypal-message amount="299.00"
+                currency-code="USD"
+                buyer-country="US"
+                placement="cart"
+                layout="flex"
+                color="blue"
+                ratio="20x1"
+                text-color="white"
+                auto-bootstrap&gt;
+&lt;/paypal-message&gt;</div>
+    </div>
+
+    <div class="footer">
+      <p>Based on <a href="https://docs.paypal.ai/payments/methods/pay-later/get-started" target="_blank">docs.paypal.ai · Pay Later Get Started</a></p>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- JS SDK v6 — Load core + paypal-messages (Sandbox)            -->
+  <!-- Change to www.paypal.com for Live                            -->
+  <!-- ============================================================ -->
+  <script src="https://www.sandbox.paypal.com/web-sdk/v6/core"></script>
+  <script src="https://www.sandbox.paypal.com/web-sdk/v6/paypal-messages"></script>
+
+  <script>
+    // Initialize JS SDK v6 with client ID
+    (async function initV6() {
+      try {
+        const sdk = await window.paypal.createInstance({
+          clientId: 'Aelgp8wAFIiek2Co5-1nv1mXAPDDxhxxg-Q6h5VfwJKuDgNdzqIgHJ8VRx0iJom0TkFO_9xBWe1sF6dC',
+          components: ['paypal-messages'],
+        });
+
+        // Create PayPal Messages instance with global config
+        const messages = sdk.createPayPalMessages({
+          currencyCode: 'USD',
+        });
+
+        console.log('✅ PayPal Messages SDK v6 initialized');
+      } catch (err) {
+        console.error('❌ Failed to initialize:', err);
+      }
+    })();
+  </script>
+</body>
+</html>
