@@ -870,7 +870,7 @@ app.post("/api/presale/vault/setup-token", async (req, res) => {
 
     const { body: rawBody } = await vaultController.createSetupToken({
       body: {
-        customer: buyerId ? { id: buyerId } : undefined,
+        customer: buyerId ? { id: buyerId.slice(0, 20) } : undefined,
         paymentSource: {
           paypal: {
             description: product
@@ -1559,7 +1559,7 @@ app.post("/api/trial/setup-token", async (req, res) => {
 
     const { body: rawBody } = await vaultController.createSetupToken({
       body: {
-        customer: { id: buyerId },
+        customer: { id: buyerId.slice(0, 20) },
         paymentSource: {
           paypal: {
             description: `30-day trial — ${product.name}`,

@@ -150,7 +150,11 @@ const Trial = (() => {
           <div>
             <div class="trial-section-title">PayPal account (saved)</div>
             <div class="trial-address">
-              ${t.vault ? `${esc(t.vault.name || "PayPal buyer")}<br/>${esc(t.vault.email || "")}<br/><code>${esc(t.vault.vaultId)}</code>` : "—"}
+              ${t.status === "CANCELLED"
+                ? `Unlinked — removed from the vault<br/><span class="muted">No future charges possible</span>`
+                : t.vault
+                ? `${esc(t.vault.name || "PayPal buyer")}<br/>${esc(t.vault.email || "")}<br/><code>${esc(t.vault.vaultId)}</code>`
+                : "—"}
             </div>
           </div>
         </div>
