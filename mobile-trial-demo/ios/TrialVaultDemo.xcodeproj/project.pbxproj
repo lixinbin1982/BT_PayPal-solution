@@ -1,0 +1,438 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		30718FBDC4D7D405276D3B16 /* PayPalWebPayments in Frameworks */ = {isa = PBXBuildFile; productRef = C65AA6EA8050CEF3398F25C3 /* PayPalWebPayments */; };
+		47D74959C5113ACFAF88BB37 /* TrialUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70C074961197BEEAB02274EC /* TrialUITests.swift */; };
+		5BE19DCC223245575930B2DA /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B19CC483256EF2ADEF5B8F5 /* ContentView.swift */; };
+		BB101D55DE621A2088DEEBB1 /* CorePayments in Frameworks */ = {isa = PBXBuildFile; productRef = 3987A8695BDB1EBA1CBF741C /* CorePayments */; };
+		D9DC706E67C58B825CF64264 /* TrialVaultDemoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 250E5CA6BC72227907098D57 /* TrialVaultDemoApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6ECBEECDC3F293FA4BC26455 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6496BF37C5FDD31BDF422AC6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E3A916F374E63FC4ADA2EF50;
+			remoteInfo = TrialVaultDemo;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		250E5CA6BC72227907098D57 /* TrialVaultDemoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrialVaultDemoApp.swift; sourceTree = "<group>"; };
+		2A94D4D3C8E76C683086D5DD /* TrialVaultDemoUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TrialVaultDemoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		70C074961197BEEAB02274EC /* TrialUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrialUITests.swift; sourceTree = "<group>"; };
+		7B19CC483256EF2ADEF5B8F5 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		EE66A41C7E150754B17E2E1B /* TrialVaultDemo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TrialVaultDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		16C56644D03F4A6FD83A432C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				30718FBDC4D7D405276D3B16 /* PayPalWebPayments in Frameworks */,
+				BB101D55DE621A2088DEEBB1 /* CorePayments in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0260FBC7FBD96B8546EAF0FE /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				7B19CC483256EF2ADEF5B8F5 /* ContentView.swift */,
+				250E5CA6BC72227907098D57 /* TrialVaultDemoApp.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		0621B7710465C3D82A2B2D1A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				EE66A41C7E150754B17E2E1B /* TrialVaultDemo.app */,
+				2A94D4D3C8E76C683086D5DD /* TrialVaultDemoUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		3D3B60EEE51456750E8F2099 = {
+			isa = PBXGroup;
+			children = (
+				0260FBC7FBD96B8546EAF0FE /* Sources */,
+				420C14A533E7BEF953209DFD /* UITests */,
+				0621B7710465C3D82A2B2D1A /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		420C14A533E7BEF953209DFD /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				70C074961197BEEAB02274EC /* TrialUITests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2DCDF418C7B9418A0E4CF140 /* TrialVaultDemoUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 21C0F5A338A839F822D248DF /* Build configuration list for PBXNativeTarget "TrialVaultDemoUITests" */;
+			buildPhases = (
+				C21058CC096816530D4AD8EB /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				76B28F03933615F76936E48F /* PBXTargetDependency */,
+			);
+			name = TrialVaultDemoUITests;
+			packageProductDependencies = (
+			);
+			productName = TrialVaultDemoUITests;
+			productReference = 2A94D4D3C8E76C683086D5DD /* TrialVaultDemoUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		E3A916F374E63FC4ADA2EF50 /* TrialVaultDemo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9169EC603D48C50914A0ED56 /* Build configuration list for PBXNativeTarget "TrialVaultDemo" */;
+			buildPhases = (
+				F1C8FC30CBCE2367DAD72964 /* Sources */,
+				16C56644D03F4A6FD83A432C /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TrialVaultDemo;
+			packageProductDependencies = (
+				C65AA6EA8050CEF3398F25C3 /* PayPalWebPayments */,
+				3987A8695BDB1EBA1CBF741C /* CorePayments */,
+			);
+			productName = TrialVaultDemo;
+			productReference = EE66A41C7E150754B17E2E1B /* TrialVaultDemo.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		6496BF37C5FDD31BDF422AC6 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					2DCDF418C7B9418A0E4CF140 = {
+						TestTargetID = E3A916F374E63FC4ADA2EF50;
+					};
+				};
+			};
+			buildConfigurationList = 948E8601CBEBE38877862775 /* Build configuration list for PBXProject "TrialVaultDemo" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 3D3B60EEE51456750E8F2099;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				75B0007261291EAB056862BE /* XCRemoteSwiftPackageReference "paypal-ios" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 0621B7710465C3D82A2B2D1A /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E3A916F374E63FC4ADA2EF50 /* TrialVaultDemo */,
+				2DCDF418C7B9418A0E4CF140 /* TrialVaultDemoUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C21058CC096816530D4AD8EB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				47D74959C5113ACFAF88BB37 /* TrialUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F1C8FC30CBCE2367DAD72964 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5BE19DCC223245575930B2DA /* ContentView.swift in Sources */,
+				D9DC706E67C58B825CF64264 /* TrialVaultDemoApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		76B28F03933615F76936E48F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E3A916F374E63FC4ADA2EF50 /* TrialVaultDemo */;
+			targetProxy = 6ECBEECDC3F293FA4BC26455 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		225078EBAD61720BE7D248EF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A3C874628A371C0905F9E0C9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.benli.trialvault.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = TrialVaultDemo;
+			};
+			name = Release;
+		};
+		DDAE7513AEFD903E18F33C06 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		E56516B6F41EC153F15AAB70 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Trial Vault";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.benli.trialvault;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F2F0493E43AA8B62747BE088 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Trial Vault";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.benli.trialvault;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		F7551B3DB52F55A072C0DE5F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.benli.trialvault.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = TrialVaultDemo;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		21C0F5A338A839F822D248DF /* Build configuration list for PBXNativeTarget "TrialVaultDemoUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F7551B3DB52F55A072C0DE5F /* Debug */,
+				A3C874628A371C0905F9E0C9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9169EC603D48C50914A0ED56 /* Build configuration list for PBXNativeTarget "TrialVaultDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E56516B6F41EC153F15AAB70 /* Debug */,
+				F2F0493E43AA8B62747BE088 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		948E8601CBEBE38877862775 /* Build configuration list for PBXProject "TrialVaultDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				225078EBAD61720BE7D248EF /* Debug */,
+				DDAE7513AEFD903E18F33C06 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		75B0007261291EAB056862BE /* XCRemoteSwiftPackageReference "paypal-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/paypal/paypal-ios.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.0.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		3987A8695BDB1EBA1CBF741C /* CorePayments */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 75B0007261291EAB056862BE /* XCRemoteSwiftPackageReference "paypal-ios" */;
+			productName = CorePayments;
+		};
+		C65AA6EA8050CEF3398F25C3 /* PayPalWebPayments */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 75B0007261291EAB056862BE /* XCRemoteSwiftPackageReference "paypal-ios" */;
+			productName = PayPalWebPayments;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 6496BF37C5FDD31BDF422AC6 /* Project object */;
+}

@@ -1,0 +1,15 @@
+{
+  "originHash" : "d3199893224a55c4a882a9183582d62ce3da102937d9917692cd024152731517",
+  "pins" : [
+    {
+      "identity" : "paypal-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/paypal/paypal-ios.git",
+      "state" : {
+        "revision" : "2008a6de7c00a2ae53c669932d5fb19674c35b1e",
+        "version" : "2.0.1"
+      }
+    }
+  ],
+  "version" : 3
+}

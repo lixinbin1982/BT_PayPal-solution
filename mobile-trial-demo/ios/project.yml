@@ -1,0 +1,42 @@
+name: TrialVaultDemo
+options:
+  bundleIdPrefix: com.benli
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+packages:
+  PayPal:
+    url: https://github.com/paypal/paypal-ios.git
+    exactVersion: 2.0.1
+targets:
+  TrialVaultDemo:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.benli.trialvault
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Trial Vault
+        CODE_SIGNING_ALLOWED: NO
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - package: PayPal
+        product: PayPalWebPayments
+      - package: PayPal
+        product: CorePayments
+
+  TrialVaultDemoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: TrialVaultDemo
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.benli.trialvault.uitests
+        TEST_TARGET_NAME: TrialVaultDemo
+        CODE_SIGNING_ALLOWED: NO
