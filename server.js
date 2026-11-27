@@ -1506,6 +1506,10 @@ app.post("/api/trial/setup-token", async (req, res) => {
   if (!product || !product.trial) {
     return res.status(400).json({ error: "Unknown trial product" });
   }
+  const mobileScheme =
+    typeof body.mobileScheme === "string" && /^[A-Za-z][A-Za-z0-9+.-]*$/.test(body.mobileScheme)
+      ? body.mobileScheme
+      : "";
   const required = ["firstName", "lastName", "streetAddress", "locality", "region", "postalCode"];
   const missing = required.filter((k) => !String(s[k] || "").trim());
   if (missing.length) {
@@ -1580,20 +1584,20 @@ app.post("/api/trial/setup-token", async (req, res) => {
                 countryCode: trial.shipping.countryCode
               }
             },
-            // Mobile SDKs (paypal-ios / paypal-android) run their own approval
-            // session — they must NOT receive a web experience_context with a
-            // returnUrl, otherwise PayPal redirects straight back to the site.
-            ...(body.platform === "mobile"
-              ? {}
-              : {
-                  experienceContext: {
-                    brandName: "LumenX Tactical",
-                    locale: "en-US",
-                    returnUrl: `${baseUrl(req)}${returnPath}${sep}trialReturn=true`,
-                    cancelUrl: `${baseUrl(req)}${returnPath}${sep}trialCancel=true`,
-                    vaultInstruction: VaultInstructionAction.OnPayerApproval
-                  }
-                })
+            // Mobile SDKs (paypal-ios / paypal-android) need their own custom
+            // scheme in the setup token, otherwise PayPal redirects to the web
+            // page and the in-app authentication session never completes.
+            experienceContext: {
+              brandName: "LumenX Tactical",
+              locale: "en-US",
+              returnUrl: mobileScheme
+                ? `${mobileScheme}://vault/success`
+                : `${baseUrl(req)}${returnPath}${sep}trialReturn=true`,
+              cancelUrl: mobileScheme
+                ? `${mobileScheme}://vault/cancel`
+                : `${baseUrl(req)}${returnPath}${sep}trialCancel=true`,
+              vaultInstruction: VaultInstructionAction.OnPayerApproval
+            }
           }
         }
       },
