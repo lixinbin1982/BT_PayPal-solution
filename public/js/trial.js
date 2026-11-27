@@ -11,7 +11,7 @@
  * Vaulting requires `clientToken` (not clientId) when creating the SDK instance.
  */
 const Trial = (() => {
-  const BUYER_KEY = "***";
+  const BUYER_KEY = "lumenxBuyerId";
   let productId = null;
   let state = null;
   let sdk = null;
@@ -110,7 +110,9 @@ const Trial = (() => {
   }
 
   function activeCard(t) {
-    const pct = Math.max(0, Math.min(100, Math.round(((t.trialDays - (t.daysLeft ?? t.trialDays)) / t.trialDays) * 100)));
+    const pct = t.status === "CHARGED"
+      ? 100
+      : Math.max(0, Math.min(100, Math.round(((t.trialDays - (t.daysLeft ?? t.trialDays)) / t.trialDays) * 100)));
     const shipped = t.status === "CHARGED";
     const pending = t.status === "PENDING_APPROVAL";
     return `
@@ -118,7 +120,17 @@ const Trial = (() => {
         <div class="trial-head">
           <span class="preorder-pill trial-pill">30-DAY TRIAL</span>
           <span class="status-badge ${badgeClass(t.status)}">${esc(t.status.replace(/_/g, " "))}</span>
-          <span class="trial-days">${pending ? "Setup not completed" : t.daysLeft != null ? `Day ${t.trialDays - t.daysLeft} of ${t.trialDays}` : ""}</span>
+          <span class="trial-days">${
+            pending
+              ? "Setup not completed"
+              : t.status === "CHARGED"
+              ? "Trial completed"
+              : t.status === "CANCELLED"
+              ? "Trial cancelled"
+              : t.daysLeft != null
+              ? `Day ${t.trialDays - t.daysLeft} of ${t.trialDays}`
+              : ""
+          }</span>
         </div>
 
         ${pending ? "" : `<div class="trial-progress"><span style="width:${pct}%"></span></div>`}
