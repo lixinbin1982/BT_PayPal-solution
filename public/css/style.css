@@ -314,3 +314,149 @@ footer { border-top: 1px solid var(--border); padding: 26px 20px; text-align: ce
   .hero h1 { font-size: 30px; }
   .nav-links { display: none; }
 }
+
+/* ------------------------------------------------------------------ */
+/*  Pre-order scenario: vault PayPal without purchase + deposit        */
+/* ------------------------------------------------------------------ */
+.presale-card {
+  margin-top: 20px;
+  background: linear-gradient(180deg, rgba(139,92,246,.10), rgba(22,28,36,.9));
+  border: 1px solid #3b3355;
+  border-radius: var(--radius);
+  padding: 20px;
+  max-width: 460px;
+}
+.presale-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.preorder-pill {
+  background: linear-gradient(90deg, #8b5cf6, #6366f1);
+  color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 1px;
+  padding: 5px 12px; border-radius: 999px;
+}
+.ps-policy {
+  margin-left: auto; font-size: 12px; font-weight: 700; color: var(--accent-2);
+  border: 1px dashed rgba(255,182,72,.4); padding: 4px 10px; border-radius: 999px;
+}
+.presale-lines { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 8px 0; margin-bottom: 16px; }
+.presale-lines .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 14px; color: var(--text-dim); }
+.presale-lines .line span:last-child, .presale-lines .line strong { color: var(--text); }
+.presale-lines .line.total { border-top: 1px dashed var(--border); margin-top: 4px; padding-top: 12px; }
+.presale-lines .line.total strong { font-size: 20px; color: var(--accent-2); }
+.presale-lines input[type="number"] {
+  width: 72px; background: var(--bg-elev); border: 1px solid var(--border); color: var(--text);
+  border-radius: 8px; padding: 6px 8px; font-size: 14px; text-align: center;
+}
+.presale-reserve { font-size: 16px; padding: 15px 24px; }
+.ps-note { margin-top: 10px; line-height: 1.5; }
+.ps-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.ps-actions .btn { padding: 10px 18px; font-size: 13px; }
+.presale-linked {
+  margin-top: 16px; border: 1px solid rgba(46,204,113,.35);
+  background: rgba(46,204,113,.07); border-radius: 10px; padding: 14px 16px;
+}
+.presale-linked .line { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; font-size: 13px; color: var(--text-dim); }
+.presale-linked .line span:last-child { color: var(--text); text-align: right; }
+.presale-linked code { font-size: 12px; color: var(--accent-2); word-break: break-all; }
+.ps-linked-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 15px; flex-wrap: wrap; }
+.ps-linked-head .status-badge { margin-left: auto; }
+.ps-linked-actions { margin-top: 8px; text-align: right; }
+.ps-how { margin-top: 16px; font-size: 12px; color: var(--text-dim); }
+.ps-how summary { cursor: pointer; color: var(--text-dim); }
+.ps-how ol { margin: 10px 0 0 18px; line-height: 1.7; }
+.ps-how code { color: var(--accent-2); font-size: 11px; }
+
+/* Settings modal (merchant deposit policy) */
+.ps-modal {
+  position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.65); padding: 20px;
+}
+.ps-modal-card {
+  width: 100%; max-width: 480px; background: var(--bg-card);
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 24px;
+}
+.ps-modal-card h3 { font-size: 17px; margin-bottom: 8px; }
+.ps-radio {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-top: 10px;
+  border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 14px;
+}
+.ps-radio:has(input:checked) { border-color: #8b5cf6; background: rgba(139,92,246,.08); }
+.ps-radio input { accent-color: #8b5cf6; margin-top: 3px; }
+.ps-modal-card .field { margin-top: 16px; }
+.ps-modal-card .field input[disabled] { opacity: .45; }
+.ps-preview { margin-top: 14px; padding: 12px 14px; background: var(--bg-elev); border-radius: 10px; font-size: 13px; }
+.ps-preview .line { display: flex; justify-content: space-between; padding: 4px 0; color: var(--text-dim); }
+.ps-preview .line strong { color: var(--accent-2); }
+.ps-preview .muted { margin-top: 6px; font-size: 11px; }
+.ps-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.ps-modal-actions .btn { padding: 10px 20px; font-size: 14px; }
+
+/* Transaction breakdown (deposit + balance) on the reservation card */
+.ps-tx-list { margin-top: 12px; border-top: 1px dashed rgba(255,255,255,.12); padding-top: 10px; }
+.ps-tx-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim); margin-bottom: 8px; }
+.ps-tx {
+  background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.08);
+  border-radius: 8px; padding: 9px 11px; margin-bottom: 7px;
+}
+.ps-tx.pending { opacity: .75; border-style: dashed; }
+.ps-tx-head { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.ps-tx-head strong { color: var(--text); }
+.ps-tx-head .status-badge { margin-left: auto; font-size: 10px; padding: 3px 9px; }
+.ps-tx-tag {
+  font-size: 10px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase;
+  color: #c4b5fd; background: rgba(139,92,246,.18); border-radius: 999px; padding: 3px 9px;
+}
+.ps-tx-meta { font-size: 11px; color: var(--text-dim); margin-top: 5px; line-height: 1.5; word-break: break-all; }
+.ps-tx-meta code, .ps-fulfil-tx code { color: var(--accent-2); }
+.ps-tx-total { display: flex; align-items: baseline; gap: 8px; padding: 7px 2px 0; font-size: 13px; color: var(--text-dim); }
+.ps-tx-total strong { color: var(--green); font-size: 15px; }
+.ps-tx-total .muted { font-size: 11px; }
+
+/* Fulfilment list inside the merchant settings modal */
+.ps-modal-card { max-height: 88vh; overflow-y: auto; }
+.ps-fulfil { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 16px; }
+.ps-fulfil h4 { font-size: 15px; margin-bottom: 6px; }
+.ps-fulfil > .muted { font-size: 12px; line-height: 1.5; margin-bottom: 12px; }
+.ps-fulfil-row {
+  display: flex; gap: 14px; align-items: flex-start; justify-content: space-between;
+  border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;
+  background: var(--bg-elev);
+}
+.ps-fulfil-row.cancelled { opacity: .55; }
+.ps-fulfil-main { min-width: 0; flex: 1; }
+.ps-fulfil-line { display: flex; align-items: center; gap: 10px; font-size: 13px; margin-bottom: 3px; flex-wrap: wrap; }
+.ps-fulfil-line .status-badge { font-size: 10px; padding: 3px 9px; }
+.ps-fulfil-main > .muted { font-size: 11px; word-break: break-all; }
+.ps-fulfil-amounts { display: flex; gap: 14px; font-size: 12px; color: var(--text-dim); margin-top: 7px; flex-wrap: wrap; }
+.ps-fulfil-amounts b { color: var(--text); }
+.ps-fulfil-tx { font-size: 11px; color: var(--text-dim); margin-top: 6px; word-break: break-all; }
+.ps-fulfil-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.btn.small { padding: 9px 14px; font-size: 12px; white-space: nowrap; }
+
+/* Home page pre-sale banner (預售商品) */
+#presale-section { margin: 34px 0 10px; display: grid; gap: 20px; }
+.presale-hero {
+  display: grid; grid-template-columns: 1.05fr 1fr; gap: 0;
+  border: 1px solid #3b3355; border-radius: var(--radius); overflow: hidden;
+  background: linear-gradient(135deg, rgba(139,92,246,.16), rgba(22,28,36,.95) 55%);
+}
+.presale-hero-art { min-height: 260px; }
+.presale-hero-art svg { width: 100%; height: 100%; }
+.presale-hero-body { padding: 26px 28px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.presale-hero-body h2 { font-size: 28px; }
+.presale-hero-body > .muted { line-height: 1.55; font-size: 13px; }
+.presale-hero-meta { display: flex; align-items: baseline; gap: 14px; margin-top: 4px; }
+.presale-hero-meta .price { font-size: 26px; }
+.presale-hero-meta .ship {
+  font-size: 12px; color: var(--accent-2); border: 1px solid rgba(255,182,72,.4);
+  border-radius: 999px; padding: 4px 11px;
+}
+.presale-hero-body .btn { margin-top: 8px; }
+@media (max-width: 860px) {
+  .presale-hero { grid-template-columns: 1fr; }
+  .presale-hero-art { min-height: 180px; }
+}
+.ps-refresh-note { font-size: 11px; color: var(--text-dim); margin-top: 8px; line-height: 1.5; }
+
+/* Demo reset (clear purchase history) */
+.ps-danger { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); text-align: right; }
+.ps-danger .link-btn { font-size: 12px; }
+.status-badge.plain { background: rgba(255,255,255,.06); color: var(--text-dim); border: 1px solid var(--border); }

@@ -97,6 +97,10 @@ const Store = (() => {
   function money(n) { return `$${Number(n).toFixed(2)}`; }
 
   function productCard(p) {
+    const action = p.presale
+      ? `<span class="btn secondary" style="padding:8px 16px;font-size:13px">Pre-Order →</span>`
+      : `<button class="btn secondary" style="padding:8px 16px;font-size:13px"
+            onclick="event.preventDefault();Store.addToCart('${p.id}');Store.toast('Added to cart')">Add to Cart</button>`;
     return `
     <a class="card" href="/product.html?id=${p.id}">
       <div class="thumb-wrap">
@@ -108,8 +112,7 @@ const Store = (() => {
         <div class="tagline">${p.tagline}</div>
         <div class="row">
           <span class="price">${money(p.price)}</span>
-          <button class="btn secondary" style="padding:8px 16px;font-size:13px"
-            onclick="event.preventDefault();Store.addToCart('${p.id}');Store.toast('Added to cart')">Add to Cart</button>
+          ${action}
         </div>
       </div>
     </a>`;

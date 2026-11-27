@@ -14,6 +14,7 @@
         <a href="/#products">Flashlights</a>
         <a href="/#products">EDC</a>
         <a href="/#products">Headlamps</a>
+        <a href="/product.html?id=nova-x1-presale" style="color:var(--accent-2);font-weight:700">Pre-Order</a>
       </nav>
       <span class="sandbox-pill">Sandbox Demo</span>
       <a class="cart-link" href="#" onclick="ApiConsole.toggle();return false">📜 API Console</a>
@@ -30,6 +31,8 @@
       <a class="btn secondary" href="/cart.html" style="margin-left:10px">View Cart</a>
     </section>
 
+    <section id="presale-section"></section>
+
     <h2 class="section" id="products">Featured Lights</h2>
     <div class="grid" id="product-grid"></div>
   </main>
@@ -42,8 +45,33 @@
   <script src="/js/api-console.js"></script>
   <script>
     Store.loadCatalog().then((products) => {
+      const presale = products.filter((p) => p.presale);
+      document.getElementById("presale-section").innerHTML = presale
+        .map(
+          (p) => `
+        <div class="presale-hero">
+          <div class="presale-hero-art">${Store.thumbSVG(p, 760, 460)}</div>
+          <div class="presale-hero-body">
+            <span class="preorder-pill">PRE-SALE · NEW RELEASE</span>
+            <h2>${p.name}</h2>
+            <p class="muted">${p.tagline}</p>
+            <div class="presale-hero-meta">
+              <span class="price">${Store.money(p.price)}</span>
+              <span class="ship">Ships ${p.presaleShipDate || "2027"}</span>
+            </div>
+            <p class="muted">
+              Reserve with PayPal — we only save your account. The merchant can charge
+              a deposit now (or nothing) and the balance when the product ships.
+            </p>
+            <a class="btn" href="/product.html?id=${p.id}">Reserve Now →</a>
+          </div>
+        </div>`
+        )
+        .join("");
+
+      // Pre-sale products live in the banner above, not in the regular grid.
       document.getElementById("product-grid").innerHTML =
-        products.map(Store.productCard).join("");
+        products.filter((p) => !p.presale).map(Store.productCard).join("");
     });
   </script>
 </body>

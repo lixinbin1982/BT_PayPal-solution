@@ -74,6 +74,26 @@ const products = [
     description:
       "Right-angle work light that clips to cap brims or rides the included headband. Gesture sensor control for hands-free on/off with gloves.",
     specs: ["3,000 lumens", "Wave-to-control sensor", "Headband included", "Magnetic tailcap", "IPX8"]
+  },
+  {
+    id: "nova-x1-presale",
+    name: "Nova X1 Ultra",
+    tagline: "Next-gen 4,000-lumen flagship — pre-order the first production run",
+    price: 249.0,
+    badge: "Pre-Order",
+    presale: true,
+    presaleShipDate: "March 2027",
+    color1: "#141b2b",
+    color2: "#8b5cf6",
+    description:
+      "The Nova X1 Ultra is our 2027 flagship: a 4,000-lumen quad-emitter beam, sapphire lens, USB-C PD charging and a CNC titanium clip. Production starts in February 2027 — reserve your unit now with a fully refundable deposit.",
+    specs: [
+      "4,000 lumens / 480 m throw",
+      "Quad Nichia 519A emitters",
+      "Sapphire glass + titanium clip",
+      "USB-C PD 30W fast charge",
+      "Ships March 2027 (pre-order)"
+    ]
   }
 ];
 

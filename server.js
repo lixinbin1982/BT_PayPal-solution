@@ -11,6 +11,8 @@
  */
 require("dotenv").config();
 
+const fs = require("fs");
+const crypto = require("crypto");
 const path = require("path");
 const https = require("https");
 const express = require("express");
@@ -20,7 +22,10 @@ const {
   Environment,
   LogLevel,
   OrdersController,
+  VaultController,
   CheckoutPaymentIntent,
+  VaultInstructionAction,
+  VaultTokenRequestType,
   ApiError
 } = require("@paypal/paypal-server-sdk");
 const { products, getProduct } = require("./data/products");
@@ -70,6 +75,7 @@ function shippingOptionsFor(itemTotal, state) {
 }
 const PAYPAL_CLIENT_ID = process.env.PAYPAL_CLIENT_ID;
 const PAYPAL_CLIENT_SECRET = process.env.PAYPAL_CLIENT_SECRET;
+const PAYPAL_API_BASE = "https://api-m.sandbox.paypal.com";
 
 /* ------------------------------------------------------------------ */
 /*  PayPal Server SDK client                                           */
@@ -88,6 +94,7 @@ const paypalClient = new Client({
   }
 });
 const ordersController = new OrdersController(paypalClient);
+const vaultController = new VaultController(paypalClient);
 
 /* ------------------------------------------------------------------ */
 /*  Braintree gateway (server SDK)                                     */
@@ -615,6 +622,786 @@ function handlePayPalError(err, res) {
   }
   console.error("PayPal error:", err);
   res.status(500).json({ error: err.message });
+}
+
+/** Short human-readable message for a PayPal ApiError (or any Error). */
+function paypalErrText(err) {
+  if (err instanceof ApiError) {
+    try {
+      const body = JSON.parse(err.body);
+      const first = body.details && body.details[0];
+      return (
+        [first && first.issue, first && first.description].filter(Boolean).join(" — ") ||
+        body.message ||
+        `PayPal ${err.statusCode}`
+      );
+    } catch (e) {
+      return `PayPal ${err.statusCode}`;
+    }
+  }
+  return (err && err.message) || String(err);
+}
+
+/* ------------------------------------------------------------------ */
+/*  PRE-ORDER SCENARIO                                                */
+/*  Vault PayPal WITHOUT purchase + optional deposit                  */
+/*                                                                    */
+/*  1. Buyer clicks "Reserve" on the pre-sale product page.           */
+/*  2. Server creates a PayPal vault setup token                      */
+/*     (POST /v3/vault/setup-tokens) — no order, no charge.    */
+/*  3. JS SDK v6 createPayPalSavePaymentSession() opens the PayPal    */
+/*     sheet so the buyer approves *saving their wallet only*.        */
+/*  4. onApprove returns the approved setup token id; the server      */
+/*     exchanges it for a permanent payment token                     */
+/*     (POST /v3/vault/payment-tokens) and stores it for this buyer.  */
+/*  5. If the merchant configured a deposit (% of the pre-order),     */
+/*     the stored vault id is charged for just that deposit           */
+/*     (order with payment_source.paypal.vault_id -> capture).        */
+/*     With a 0% deposit nothing is charged at reservation time.      */
+/* ------------------------------------------------------------------ */
+
+const PRESALE_STORE_FILE = path.join(__dirname, "data", "presale-store.json");
+const DEFAULT_PRESALE_SETTINGS = {
+  depositMode: "none", // "none" | "percent"
+  depositPercent: 0,   // used when depositMode === "percent" (0–100)
+  // Second milestone: charged LATER (production start) with one button, so a
+  // buyer can reserve at 0% today and still leave a deposit when production
+  // begins. Percentage of the order subtotal.
+  productionDepositPercent: 30,
+  currency: "USD",
+  updatedAt: null
+};
+
+/**
+ * Demo persistence: JSON file on disk so merchant settings and reservations
+ * survive a server restart (in-memory only for the regular store demo).
+ * Shape: { settings, vaults: {buyerId: {...}}, reservations: [...] }
+ */
+const presaleStore = {
+  settings: { ...DEFAULT_PRESALE_SETTINGS },
+  vaults: {},
+  reservations: []
+};
+
+(function loadPresaleStore() {
+  try {
+    if (!fs.existsSync(PRESALE_STORE_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(PRESALE_STORE_FILE, "utf8"));
+    if (raw.settings) presaleStore.settings = { ...DEFAULT_PRESALE_SETTINGS, ...raw.settings };
+    if (raw.vaults && typeof raw.vaults === "object") presaleStore.vaults = raw.vaults;
+    if (Array.isArray(raw.reservations)) presaleStore.reservations = raw.reservations;
+    console.log(
+      `Pre-order store loaded: ${presaleStore.reservations.length} reservation(s), ` +
+      `deposit mode ${presaleStore.settings.depositMode}`
+    );
+  } catch (err) {
+    console.warn("Pre-order store load failed (starting empty):", err.message);
+  }
+})();
+
+function persistPresaleStore() {
+  try {
+    fs.mkdirSync(path.dirname(PRESALE_STORE_FILE), { recursive: true });
+    fs.writeFileSync(PRESALE_STORE_FILE, JSON.stringify(presaleStore, null, 2));
+  } catch (err) {
+    console.warn("Pre-order store save failed:", err.message);
+  }
+}
+
+function depositRate(settings) {
+  if (!settings || settings.depositMode !== "percent") return 0;
+  const pct = Number(settings.depositPercent);
+  if (!Number.isFinite(pct)) return 0;
+  return Math.min(100, Math.max(0, pct)) / 100;
+}
+
+function round2(n) {
+  return Math.round(Number(n) * 100) / 100;
+}
+
+/** Deposit + balance for a given pre-order subtotal and the CURRENT settings. */
+function quotePreorder(unitPrice, qty, settings) {
+  const subtotal = round2(unitPrice * qty);
+  const rate = depositRate(settings);
+  const deposit = round2(subtotal * rate);
+  const prodPct = Math.min(
+    100,
+    Math.max(0, Number(settings.productionDepositPercent) || 0)
+  );
+  const production = round2(subtotal * (prodPct / 100));
+  return {
+    subtotal: subtotal.toFixed(2),
+    depositMode: settings.depositMode,
+    depositPercent: rate * 100,
+    depositAmount: deposit.toFixed(2),
+    productionDepositPercent: prodPct,
+    productionDepositAmount: production.toFixed(2),
+    balanceDue: round2(subtotal - deposit).toFixed(2)
+  };
+}
+
+/** Public view of the pre-order settings + product quote for the storefront. */
+function presaleState(buyerId, productId) {
+  const settings = presaleStore.settings;
+  const product = productId ? getProduct(productId) : null;
+  const quote = product ? quotePreorder(product.price, 1, settings) : null;
+  const reservation = buyerId
+    ? presaleStore.reservations
+        .filter((r) => r.buyerId === buyerId && r.status !== "CANCELLED")
+        .sort((a, b) => b.createdAt - a.createdAt)[0] || null
+    : null;
+  const vault = buyerId ? presaleStore.vaults[buyerId] || null : null;
+  return {
+    settings,
+    product: product
+      ? {
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          presaleShipDate: product.presaleShipDate
+        }
+      : null,
+    quote,
+    vault: vault ? { saved: true, ...vault } : { saved: false },
+    reservation
+  };
+}
+
+/**
+ * Client token — the v6 SDK requires `clientToken` (NOT clientId) when the
+ * integration vaults a payment method. Generated with response_type=client_token;
+ * PayPal returns it in the `access_token` field. `domains[]` is omitted for
+ * sandbox/local (localhost is rejected as an invalid domain).
+ */
+let clientTokenCache = { token: null, expiresAt: 0 };
+app.get("/api/paypal/client-token", async (req, res) => {
+  try {
+    if (clientTokenCache.token && Date.now() < clientTokenCache.expiresAt) {
+      return res.json({ clientToken: clientTokenCache.token, cached: true });
+    }
+    const auth = Buffer.from(`${PAYPAL_CLIENT_ID}:${PAYPAL_CLIENT_SECRET}`).toString("base64");
+    const params = new URLSearchParams({
+      grant_type: "client_credentials",
+      response_type: "client_token"
+    });
+    const response = await fetch(`${PAYPAL_API_BASE}/v1/oauth2/token`, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: params
+    });
+    const data = await response.json();
+    if (!response.ok || !data.access_token) {
+      return res.status(502).json({ error: "PayPal client token failed", details: data });
+    }
+    // access_token is the client token when response_type=client_token
+    clientTokenCache = {
+      token: data.access_token,
+      // refresh a little early; PayPal client tokens last a few hours
+      expiresAt: Date.now() + Math.max(60, (data.expires_in || 3600) - 300) * 1000
+    };
+    res.json({ clientToken: data.access_token });
+  } catch (err) {
+    console.error("client token error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** Merchant deposit settings (used by the ⚙️ settings panel on the page). */
+app.get("/api/presale/settings", (req, res) => {
+  res.json(presaleStore.settings);
+});
+
+app.post("/api/presale/settings", (req, res) => {
+  const body = req.body || {};
+  const mode = body.depositMode === "percent" ? "percent" : "none";
+  let percent = Number(body.depositPercent);
+  if (!Number.isFinite(percent)) percent = 0;
+  percent = Math.min(100, Math.max(0, round2(percent)));
+
+  // Production-stage deposit %, charged later with one button. Capped so the
+  // reservation deposit + production deposit can never exceed the order total.
+  let prodPercent = Number(body.productionDepositPercent);
+  if (!Number.isFinite(prodPercent)) prodPercent = 0;
+  const depositShare = mode === "percent" ? percent : 0;
+  prodPercent = Math.min(100 - depositShare, Math.max(0, round2(prodPercent)));
+
+  presaleStore.settings = {
+    ...presaleStore.settings,
+    depositMode: mode,
+    depositPercent: mode === "percent" ? percent : 0,
+    productionDepositPercent: prodPercent,
+    updatedAt: new Date().toISOString()
+  };
+  persistPresaleStore();
+
+  const product = body.productId ? getProduct(body.productId) : null;
+  res.json({
+    settings: presaleStore.settings,
+    quote: product ? quotePreorder(product.price, 1, presaleStore.settings) : null
+  });
+});
+
+/** Storefront state for the pre-sale page (settings + quote + saved wallet). */
+app.get("/api/presale/state", (req, res) => {
+  res.json(presaleState(req.query.buyerId, req.query.productId));
+});
+
+/**
+ * Step 2: create a vault setup token — PayPal's "vault without purchase"
+ * entry point. No order, no amount, nothing is charged; the buyer is only
+ * asked to approve saving their PayPal account with the merchant.
+ */
+app.post("/api/presale/vault/setup-token", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const product = getProduct(body.productId);
+    const buyerId = typeof body.buyerId === "string" ? body.buyerId.slice(0, 64) : undefined;
+
+    // App Switch / redirect flows come back to the page that started them.
+    const rp = body.returnPath;
+    const returnPath =
+      typeof rp === "string" && rp.startsWith("/") && !rp.startsWith("//")
+        ? rp
+        : `/product.html?id=${encodeURIComponent(product ? product.id : "")}`;
+    const sep = returnPath.includes("?") ? "&" : "?";
+
+    const { body: rawBody } = await vaultController.createSetupToken({
+      body: {
+        customer: buyerId ? { id: buyerId } : undefined,
+        paymentSource: {
+          paypal: {
+            description: product
+              ? `LumenX pre-order — save your PayPal account for ${product.name}`
+              : "LumenX pre-order — save your PayPal account",
+            usageType: "MERCHANT",
+            customerType: "CONSUMER",
+            // No login on the demo store: allow several buyers to vault the
+            // same sandbox payer without token collisions.
+            permitMultiplePaymentTokens: true,
+            experienceContext: {
+              brandName: "LumenX Tactical",
+              locale: "en-US",
+              returnUrl: `${baseUrl(req)}${returnPath}${sep}presaleReturn=true`,
+              cancelUrl: `${baseUrl(req)}${returnPath}${sep}presaleCancel=true`,
+              vaultInstruction: VaultInstructionAction.OnPayerApproval
+            }
+          }
+        }
+      },
+      paypalRequestId: crypto.randomUUID()
+    });
+    const setup = JSON.parse(rawBody);
+    res.status(201).json({
+      id: setup.id,
+      status: setup.status,
+      // Only used for display/debugging in the API console.
+      approveLink: (setup.links || []).find((l) => l.rel === "approve") || null
+    });
+  } catch (err) {
+    handlePayPalError(err, res);
+  }
+});
+
+/**
+ * Step 4 (+5): exchange the approved setup token for a permanent payment
+ * token, store it against the buyer, then optionally charge the deposit.
+ */
+app.post("/api/presale/reservations", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const buyerId = typeof body.buyerId === "string" ? body.buyerId.slice(0, 64) : "";
+    const setupTokenId = typeof body.setupTokenId === "string" ? body.setupTokenId : "";
+    const product = getProduct(body.productId);
+    const qty = Math.max(1, Math.min(10, parseInt(body.qty, 10) || 1));
+
+    if (!buyerId) return res.status(400).json({ error: "buyerId is required" });
+    if (!setupTokenId) return res.status(400).json({ error: "setupTokenId is required" });
+    if (!product || !product.presale) {
+      return res.status(400).json({ error: "Unknown pre-order product" });
+    }
+
+    // Idempotency guard: a refresh / duplicate onApprove / replay must NOT
+    // create a second payment token or charge the deposit twice. One active
+    // reservation per buyer+product; cancel it to start a new demo run.
+    const existing = presaleStore.reservations.find(
+      (r) =>
+        r.buyerId === buyerId &&
+        r.productId === product.id &&
+        !["CANCELLED", "SHIPPED"].includes(r.status)
+    );
+    if (existing) {
+      return res.status(200).json({
+        reservation: existing,
+        vault: presaleStore.vaults[buyerId] || existing.vault,
+        settings: presaleStore.settings,
+        duplicate: true,
+        note: "This buyer already has an active reservation — reused it. No new PayPal order or charge was created."
+      });
+    }
+
+    // Exchange setup token -> payment token (vault id). This is the moment
+    // the wallet becomes reusable by the merchant for future charges.
+    const { body: tokenBody } = await vaultController.createPaymentToken({
+      body: {
+        paymentSource: {
+          token: { id: setupTokenId, type: VaultTokenRequestType.SetupToken }
+        }
+      },
+      paypalRequestId: crypto.randomUUID()
+    });
+    const token = JSON.parse(tokenBody);
+    const pp = (token.payment_source && token.payment_source.paypal) || {};
+    const vaultRecord = {
+      vaultId: token.id,
+      email: pp.email_address,
+      payerId: pp.payer_id,
+      name: pp.name
+        ? `${pp.name.given_name || ""} ${pp.name.surname || ""}`.trim()
+        : "",
+      status: token.status,
+      createdAt: new Date().toISOString(),
+      productId: product.id,
+      source: "vault-without-purchase"
+    };
+    presaleStore.vaults[buyerId] = vaultRecord;
+
+    const settings = presaleStore.settings;
+    const quote = quotePreorder(product.price, qty, settings);
+    const depositAmount = Number(quote.depositAmount);
+
+    const reservation = {
+      id: `PRE-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(2).toString("hex").toUpperCase()}`,
+      buyerId,
+      productId: product.id,
+      productName: product.name,
+      qty,
+      unitPrice: product.price,
+      subtotal: quote.subtotal,
+      currency: "USD",
+      presaleShipDate: product.presaleShipDate,
+      depositMode: settings.depositMode,
+      depositPercent: quote.depositPercent,
+      depositAmount: quote.depositAmount,
+      // Snapshot only — the production deposit is charged later, on demand.
+      productionDepositPercent: quote.productionDepositPercent,
+      productionDepositAmount: "0.00",
+      productionOrder: null,
+      balanceDue: quote.balanceDue,
+      status: depositAmount > 0 ? "DEPOSIT_PENDING" : "RESERVED",
+      vault: {
+        vaultId: vaultRecord.vaultId,
+        email: vaultRecord.email,
+        name: vaultRecord.name,
+        payerId: vaultRecord.payerId
+      },
+      depositOrder: null,
+      createdAt: new Date().toISOString()
+    };
+
+    // Step 5: charge ONLY the deposit, using the freshly vaulted wallet.
+    if (depositAmount > 0) {
+      const depositOrder = await chargeVault({
+        vaultId: vaultRecord.vaultId,
+        amount: quote.depositAmount,
+        description:
+          `Pre-order deposit (${quote.depositPercent}%) — ${product.name} × ${qty}`
+      });
+      reservation.depositOrder = depositOrder;
+      reservation.status =
+        depositOrder.status === "COMPLETED" ? "DEPOSIT_PAID" : "DEPOSIT_PENDING";
+    }
+
+    // One active reservation per buyer/product: replace a previous demo one.
+    // SHIPPED orders are kept as history (a buyer may pre-order another unit).
+    presaleStore.reservations = presaleStore.reservations.filter(
+      (r) =>
+        !(
+          r.buyerId === buyerId &&
+          r.productId === product.id &&
+          !["CANCELLED", "SHIPPED"].includes(r.status)
+        )
+    );
+    presaleStore.reservations.unshift(reservation);
+    persistPresaleStore();
+
+    res.status(201).json({
+      reservation,
+      vault: vaultRecord,
+      settings: presaleStore.settings,
+      note:
+        depositAmount > 0
+          ? `Deposit charged: $${quote.depositAmount}. Balance $${quote.balanceDue} due before shipping.`
+          : "No charge today — the PayPal account is saved for the future balance payment."
+    });
+  } catch (err) {
+    handlePayPalError(err, res);
+  }
+});
+
+app.get("/api/presale/reservations", (req, res) => {
+  const buyerId = req.query.buyerId;
+  const list = presaleStore.reservations
+    .filter((r) => !buyerId || r.buyerId === buyerId)
+    .slice(0, 50);
+  res.json({ reservations: list });
+});
+
+/**
+ * Demo reset — "clear purchase history".
+ * Removes reservations and vaulted payment tokens so the next customer sees
+ * a clean flow. Scope "buyer" (default) clears one browser/buyer, "all"
+ * clears every reservation (kiosk demo). Deposit settings are kept.
+ */
+app.post("/api/presale/reset", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const scope = body.scope === "all" ? "all" : "buyer";
+    const buyerId = typeof body.buyerId === "string" ? body.buyerId : "";
+    if (scope === "buyer" && !buyerId) {
+      return res.status(400).json({ error: "buyerId is required for scope=buyer" });
+    }
+
+    const affected = presaleStore.reservations.filter(
+      (r) => scope === "all" || r.buyerId === buyerId
+    );
+
+    // Collect every payment token we are about to forget, then delete them at
+    // PayPal so a cleared demo cannot be charged again by accident.
+    const vaultIds = new Set();
+    affected.forEach((r) => {
+      if (r.vault && r.vault.vaultId) vaultIds.add(r.vault.vaultId);
+    });
+    if (scope === "all") {
+      Object.values(presaleStore.vaults).forEach((v) => v.vaultId && vaultIds.add(v.vaultId));
+    } else if (presaleStore.vaults[buyerId] && presaleStore.vaults[buyerId].vaultId) {
+      vaultIds.add(presaleStore.vaults[buyerId].vaultId);
+    }
+
+    let tokensDeleted = 0;
+    for (const id of vaultIds) {
+      try {
+        await vaultController.deletePaymentToken(id);
+        tokensDeleted++;
+      } catch (err) {
+        // Token may already be gone, or belong to a cleaned-up sandbox account.
+        console.warn(`reset: deletePaymentToken(${id}) failed:`, err.message);
+      }
+    }
+
+    if (scope === "all") {
+      presaleStore.reservations = [];
+      presaleStore.vaults = {};
+    } else {
+      presaleStore.reservations = presaleStore.reservations.filter(
+        (r) => r.buyerId !== buyerId
+      );
+      delete presaleStore.vaults[buyerId];
+    }
+    persistPresaleStore();
+
+    res.json({
+      cleared: true,
+      scope,
+      reservationsRemoved: affected.length,
+      tokensAttempted: vaultIds.size,
+      tokensDeleted
+    });
+  } catch (err) {
+    handlePayPalError(err, res);
+  }
+});
+
+/**
+ * Deposit paid so far (reservation deposit + production deposit).
+ */
+function paidSoFar(r) {
+  const deposit =
+    r.depositOrder && r.depositOrder.status === "COMPLETED"
+      ? Number(r.depositOrder.amount)
+      : 0;
+  const production =
+    r.productionOrder && r.productionOrder.status === "COMPLETED"
+      ? Number(r.productionOrder.amount)
+      : 0;
+  return round2(deposit + production);
+}
+
+/**
+ * Production-stage deposit: charged later, on demand, from the settings
+ * panel. Lets a buyer reserve at 0% today and still leave a deposit when
+ * production starts — one button charges the configured % to every
+ * eligible saved PayPal account.
+ */
+async function chargeProductionDeposit(reservation) {
+  if (!reservation) throw new Error("Reservation not found");
+  if (["SHIPPED", "CANCELLED"].includes(reservation.status)) {
+    throw new Error(`Cannot charge a production deposit on a ${reservation.status.toLowerCase()} reservation`);
+  }
+  if (reservation.productionOrder && reservation.productionOrder.status === "COMPLETED") {
+    throw new Error("Production deposit already charged");
+  }
+
+  const pct = Math.min(
+    100,
+    Math.max(0, Number(presaleStore.settings.productionDepositPercent) || 0)
+  );
+  if (pct <= 0) throw new Error("Production deposit is set to 0% in settings");
+
+  const vaultId = reservation.vault && reservation.vault.vaultId;
+  if (!vaultId) throw new Error("No saved PayPal account for this reservation");
+
+  const subtotal = Number(reservation.subtotal) || 0;
+  const remaining = round2(subtotal - paidSoFar(reservation));
+  const amount = Math.min(round2(subtotal * (pct / 100)), remaining);
+  if (amount <= 0) throw new Error("Nothing left to charge on this reservation");
+
+  const order = await chargeVault({
+    vaultId,
+    amount: amount.toFixed(2),
+    description:
+      `Pre-order production deposit (${pct}%) — ${reservation.productName} × ${reservation.qty}`
+  });
+
+  reservation.productionDepositPercent = pct;
+  reservation.productionDepositAmount = amount.toFixed(2);
+  reservation.productionOrder = order;
+  reservation.balanceDue = round2(subtotal - paidSoFar(reservation)).toFixed(2);
+  reservation.status =
+    order.status === "COMPLETED" ? "IN_PRODUCTION" : "PRODUCTION_PENDING";
+  return reservation;
+}
+
+/** Charge the production deposit on one reservation. */
+app.post("/api/presale/reservations/:id/production-deposit", async (req, res) => {
+  try {
+    const reservation = presaleStore.reservations.find((r) => r.id === req.params.id);
+    if (!reservation) return res.status(404).json({ error: "Reservation not found" });
+
+    await chargeProductionDeposit(reservation);
+    persistPresaleStore();
+    res.json({
+      charged: true,
+      reservation,
+      note: `Production deposit $${reservation.productionDepositAmount} captured; balance now $${reservation.balanceDue}.`
+    });
+  } catch (err) {
+    if (err instanceof ApiError) return handlePayPalError(err, res);
+    res.status(400).json({ error: err.message });
+  }
+});
+
+/** Charge the production deposit on every eligible pre-order (batch). */
+app.post("/api/presale/production/charge", async (req, res) => {
+  const productId = req.body && req.body.productId;
+  const eligible = presaleStore.reservations.filter(
+    (r) =>
+      (!productId || r.productId === productId) &&
+      !["SHIPPED", "CANCELLED"].includes(r.status) &&
+      !(r.productionOrder && r.productionOrder.status === "COMPLETED")
+  );
+
+  const results = [];
+  for (const r of eligible) {
+    try {
+      await chargeProductionDeposit(r);
+      results.push({
+        id: r.id,
+        ok: true,
+        amount: r.productionDepositAmount,
+        status: r.status,
+        orderId: r.productionOrder && r.productionOrder.id
+      });
+    } catch (err) {
+      results.push({
+        id: r.id,
+        ok: false,
+        error: paypalErrText(err)
+      });
+    }
+  }
+  persistPresaleStore();
+  res.json({
+    charged: results.filter((x) => x.ok).length,
+    attempted: eligible.length,
+    results,
+    settings: presaleStore.settings
+  });
+});
+
+/**
+ * Fulfilment step (merchant): the pre-order stock is ready, so charge the
+ * remaining balance to the SAVED PayPal account (vault id) and mark the
+ * reservation shipped. No buyer interaction — the payment token was stored
+ * at reservation time by the vault-without-purchase flow.
+ *
+ * With a 100% deposit (balance 0) this only marks the order shipped.
+ */
+app.post("/api/presale/reservations/:id/ship", async (req, res) => {
+  try {
+    const reservation = presaleStore.reservations.find((r) => r.id === req.params.id);
+    if (!reservation) return res.status(404).json({ error: "Reservation not found" });
+    if (reservation.status === "CANCELLED") {
+      return res.status(409).json({ error: "Reservation was cancelled" });
+    }
+    if (reservation.status === "SHIPPED") {
+      return res.status(409).json({ error: "Already shipped", reservation });
+    }
+
+    const balance = round2(Number(reservation.balanceDue) || 0);
+    const vaultId = reservation.vault && reservation.vault.vaultId;
+    if (balance > 0 && !vaultId) {
+      return res.status(400).json({ error: "No saved PayPal account for this reservation" });
+    }
+
+    // Charge the balance (vault id -> order -> capture, no buyer present).
+    if (balance > 0) {
+      reservation.balanceOrder = await chargeVault({
+        vaultId,
+        amount: balance.toFixed(2),
+        description:
+          `Pre-order balance — ${reservation.productName} × ${reservation.qty}`
+      });
+      if (reservation.balanceOrder.status !== "COMPLETED") {
+        reservation.status = "BALANCE_PENDING";
+        persistPresaleStore();
+        return res.status(502).json({
+          error: "Balance charge did not complete",
+          reservation
+        });
+      }
+      reservation.paidInFull = true;
+    } else {
+      reservation.paidInFull = true;
+    }
+
+    reservation.status = "SHIPPED";
+    reservation.shippedAt = new Date().toISOString();
+    reservation.fulfillment = {
+      carrier: "DHL Express",
+      trackingNumber:
+        "LXPR" + Date.now().toString().slice(-8) + crypto.randomBytes(2).toString("hex").toUpperCase(),
+      shippedAt: reservation.shippedAt
+    };
+    persistPresaleStore();
+
+    res.json({
+      shipped: true,
+      reservation,
+      note:
+        balance > 0
+          ? `Balance $${balance.toFixed(2)} charged to the saved PayPal account; order marked shipped.`
+          : "Balance was already $0 (paid in full at reservation); order marked shipped."
+    });
+  } catch (err) {
+    handlePayPalError(err, res);
+  }
+});
+
+/** Cancel a reservation (demo: also forget the vaulted wallet). */
+app.delete("/api/presale/reservations/:id", async (req, res) => {
+  const buyerId = req.query.buyerId;
+  const reservation = presaleStore.reservations.find(
+    (r) => r.id === req.params.id && (!buyerId || r.buyerId === buyerId)
+  );
+  if (!reservation) return res.status(404).json({ error: "Reservation not found" });
+  if (reservation.status === "SHIPPED") {
+    return res.status(409).json({ error: "Cannot cancel a shipped pre-order" });
+  }
+
+  reservation.status = "CANCELLED";
+  reservation.cancelledAt = new Date().toISOString();
+
+  // Release the PayPal payment token as well (vault without purchase leaves
+  // a reusable credential behind — cancel should clean it up).
+  let tokenDeleted = false;
+  const vaultId = reservation.vault && reservation.vault.vaultId;
+  if (vaultId) {
+    try {
+      await vaultController.deletePaymentToken(vaultId);
+      tokenDeleted = true;
+    } catch (err) {
+      console.warn("deletePaymentToken failed:", err.message);
+    }
+  }
+  if (buyerId && presaleStore.vaults[buyerId]) {
+    delete presaleStore.vaults[buyerId];
+  }
+  persistPresaleStore();
+  res.json({ cancelled: true, tokenDeleted, reservation });
+});
+
+/**
+ * Charge an amount from a stored vault id (deposit at reservation time,
+ * balance at fulfilment). PayPal approves a vaulted order without buyer
+ * interaction, so a single create + capture completes it.
+ */
+async function chargeVault({ vaultId, amount, description }) {
+  const { result } = await ordersController.createOrder({
+    body: {
+      intent: CheckoutPaymentIntent.Capture,
+      purchaseUnits: [
+        {
+          referenceId: "preorder",
+          description: description || "LumenX pre-order charge",
+          amount: { currencyCode: "USD", value: amount }
+        }
+      ],
+      paymentSource: { paypal: { vaultId } }
+    },
+    prefer: "return=representation",
+    // Orders created with a payment_source require an idempotency key.
+    paypalRequestId: crypto.randomUUID()
+  });
+
+  const order = { id: result.id, status: result.status };
+  let captureId =
+    result.purchaseUnits &&
+    result.purchaseUnits[0] &&
+    result.purchaseUnits[0].payments &&
+    result.purchaseUnits[0].payments.captures &&
+    result.purchaseUnits[0].payments.captures[0] &&
+    result.purchaseUnits[0].payments.captures[0].id;
+
+  if (order.status !== "COMPLETED") {
+    const cap = await ordersController.captureOrder({
+      id: order.id,
+      prefer: "return=representation"
+    });
+    const parsed = JSON.parse(cap.body);
+    order.status = parsed.status;
+    const capture =
+      parsed.purchase_units &&
+      parsed.purchase_units[0] &&
+      parsed.purchase_units[0].payments &&
+      parsed.purchase_units[0].payments.captures &&
+      parsed.purchase_units[0].payments.captures[0];
+    captureId = capture && capture.id;
+  } else if (!captureId) {
+    // Vaulted orders can come back COMPLETED straight from create; read the
+    // capture id so the storefront can display it.
+    const got = await ordersController.getOrder({ id: order.id });
+    const parsed = JSON.parse(got.body);
+    const capture =
+      parsed.purchase_units &&
+      parsed.purchase_units[0] &&
+      parsed.purchase_units[0].payments &&
+      parsed.purchase_units[0].payments.captures &&
+      parsed.purchase_units[0].payments.captures[0];
+    captureId = capture && capture.id;
+  }
+
+  return {
+    id: order.id,
+    status: order.status,
+    captureId,
+    amount: amount,
+    currency: "USD",
+    paidWith: "vault_id",
+    vaultId
+  };
 }
 
 /* ------------------------------------------------------------------ */

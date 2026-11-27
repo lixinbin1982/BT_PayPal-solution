@@ -18,9 +18,32 @@ A deployable demo flashlight store (Olight-style) for demonstrating PayPal and B
 - **Google Pay & Apple Pay express buttons on the ECS flow** (product + cart pages) next to the PayPal button — wallet sheet → Braintree tokenize → server-side `transaction.sale`
 - Server: client token generation, `transaction.sale` (submit for settlement), transaction lookup
 
+**PayPal — Vault WITHOUT purchase (pre-order scenario)**
+
+- New pre-sale product **Nova X1 Ultra** (`/product.html?id=nova-x1-presale`) with a **Reserve Now** button
+- The buyer only approves **saving their PayPal account** — no order and no amount exist, so nothing can be charged
+  (`POST /v3/vault/setup-tokens` → JS SDK v6 `createPayPalSavePaymentSession()` → `POST /v3/vault/payment-tokens`)
+- Merchant **⚙️ Deposit settings**: `No deposit (0%)` or a percentage of the price. With a percentage, only that
+  deposit is charged from the freshly vaulted account (`payment_source.paypal.vault_id` → capture); the rest is
+  due before shipping
+- The reservation card shows the vaulted account, payment token, deposit order/capture id, and can be cancelled
+  (cancel also deletes the PayPal payment token)
+- **Fulfilment (balance charge)**: when stock is ready to ship, the merchant opens ⚙️ Deposit settings →
+  **Fulfilment** and clicks **Charge balance & ship** — the remaining amount is charged to the *same saved
+  PayPal account* (no buyer interaction), the pre-order is marked shipped with a tracking number, and the
+  reservation lists **both transactions** (deposit + balance, each with PayPal order id and capture id)
+- **Production-stage deposit**: reserve at **0% today**, then when production starts press
+  **🏭 Charge production deposit** (per reservation or for all) — the configured percentage of the order is
+  charged to the saved PayPal account and the remaining balance is reduced automatically
+- **Clear demo history** (`🧹` on the page): wipes this browser's reservation and every stored payment token so
+  the next customer starts from a clean "Reserve Now" flow. The merchant modal also has
+  **Clear ALL demo reservations** for kiosk-style demos. Deposit settings are kept.
+
 ## Pages
 
 `/` home · `/product.html?id=…` product · `/cart.html` cart · `/checkout.html` checkout (PayPal review mode or Braintree payment mode) · `/status.html` purchase status
+
+Pre-order scenario page: `/product.html?id=nova-x1-presale`
 
 ## Run locally
 
@@ -49,6 +72,24 @@ Works the same on Railway or any Node 18+ host.
 - **Fastlane** must be enabled on the Braintree sandbox merchant account; the checkout shows a notice and continues without it if not.
 - All pricing is computed server-side from the catalog (`data/products.js`); the client only sends `{id, qty}` pairs.
 
+## Pre-order API (vault without purchase)
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET`  | `/api/paypal/client-token` | Client token for the v6 SDK (required for vaulting) |
+| `GET`  | `/api/presale/state?buyerId=&productId=` | Settings, deposit quote, saved account, reservation |
+| `GET` / `POST` | `/api/presale/settings` | Read / update the merchant deposit policy (`none` or `percent`) |
+| `POST` | `/api/presale/vault/setup-token` | Create a PayPal vault setup token (no purchase) |
+| `POST` | `/api/presale/reservations` | Exchange setup token → payment token, save it, optionally charge the deposit |
+| `GET`  | `/api/presale/reservations?buyerId=` | List reservations |
+| `POST` | `/api/presale/reservations/:id/ship` | Charge the balance to the saved wallet and mark shipped |
+| `POST` | `/api/presale/reservations/:id/production-deposit` | Charge the production-stage deposit on one pre-order |
+| `POST` | `/api/presale/production/charge` | Charge the production-stage deposit on all eligible pre-orders |
+| `POST` | `/api/presale/reset` | Clear purchase history (`{scope:"buyer"\|"all", buyerId}`) + delete payment tokens |
+| `DELETE` | `/api/presale/reservations/:id?buyerId=` | Cancel reservation + delete the PayPal payment token |
+
+State is persisted to `data/presale-store.json` (git-ignored) so settings and reservations survive restarts.
+
 ## Project structure
 
 ```
@@ -62,6 +103,7 @@ public/
   status.html                 Purchase status (PayPal order / BT transaction lookup)
   js/store.js                 Catalog + localStorage cart
   js/paypal-ecs.js            PayPal JS SDK v6 session (continue + app switch)
+  js/presale.js               Pre-order vault-without-purchase session + deposit settings
   js/express-wallets.js       Google Pay / Apple Pay express buttons (Braintree)
   js/braintree-checkout.js    Fastlane + Drop-in checkout
   css/style.css               Dark Olight-style theme

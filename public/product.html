@@ -22,7 +22,10 @@
   <header>
     <div class="nav">
       <a class="logo" href="/">LUMEN<span>X</span></a>
-      <nav class="nav-links"><a href="/#products">Flashlights</a></nav>
+      <nav class="nav-links">
+        <a href="/#products">Flashlights</a>
+        <a href="/product.html?id=nova-x1-presale">Pre-Order</a>
+      </nav>
       <span class="sandbox-pill">Sandbox Demo</span>
       <a class="cart-link" href="#" onclick="ApiConsole.toggle();return false">📜 API Console</a>
       <a class="cart-link" href="/cart.html">🛒 Cart <span class="cart-count">0</span></a>
@@ -40,12 +43,125 @@
   <script src="/js/api-console.js"></script>
   <script src="/js/paypal-ecs.js"></script>
   <script src="/js/express-wallets.js"></script>
+  <script src="/js/presale.js"></script>
   <script>
     let currentProduct = null;
 
     function getQty() {
       const v = parseInt(document.getElementById("qty")?.value, 10);
       return isNaN(v) || v < 1 ? 1 : v;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /*  Pre-order product: PayPal Vault WITHOUT purchase + deposit        */
+    /* ------------------------------------------------------------------ */
+    function presalePanel(p) {
+      return `
+        <div class="presale-card">
+          <div class="presale-head">
+            <span class="preorder-pill">PRE-ORDER</span>
+            <span class="muted">Ships ${p.presaleShipDate || "2027"}</span>
+            <span class="ps-policy" id="ps-policy">No deposit (0%)</span>
+          </div>
+
+          <div class="presale-lines">
+            <div class="line"><span>Unit price</span><span>${Store.money(p.price)}</span></div>
+            <div class="line"><span>Quantity</span>
+              <input id="ps-qty" type="number" min="1" max="5" value="1" />
+            </div>
+            <div class="line"><span>Subtotal</span><span id="ps-subtotal">${Store.money(p.price)}</span></div>
+            <div class="line total"><span>Deposit due today</span><strong id="ps-deposit">$0.00</strong></div>
+            <div class="line"><span>Balance due before shipping</span><span id="ps-balance">${Store.money(p.price)}</span></div>
+          </div>
+
+          <!-- JSv6 save-payment session: a merchant-styled button that starts
+               the vault-without-purchase flow (no order, no charge). -->
+          <button id="ps-reserve" class="btn block presale-reserve">
+            🔒 Reserve Now — Link PayPal
+          </button>
+          <p class="muted ps-note" id="ps-vault-note">
+            <strong>Vault without purchase:</strong> PayPal is asked to <em>save your account</em>,
+            not to pay — no charge today.
+          </p>
+
+          <div class="ps-actions">
+            <button id="ps-settings" class="btn secondary">⚙️ Deposit settings</button>
+            <button id="ps-clear" class="btn secondary">🧹 Clear demo history</button>
+          </div>
+
+          <div id="ps-status" class="hidden"></div>
+          <div id="ps-linked" class="presale-linked hidden"></div>
+
+          <details class="ps-how">
+            <summary>How this flow works</summary>
+            <ol>
+              <li>Server creates a <b>vault setup token</b> (<code>POST /v3/vault/setup-tokens</code>) — no order, no amount.</li>
+              <li>JS SDK v6 <code>createPayPalSavePaymentSession()</code> opens PayPal to approve saving the wallet.</li>
+              <li><code>onApprove</code> returns the setup token; the server exchanges it for a <b>payment token</b> (<code>POST /v3/vault/payment-tokens</code>).</li>
+              <li>If the merchant set a deposit, only the deposit is charged with the stored vault id — otherwise nothing is charged.</li>
+              <li>When stock is ready to ship, the merchant opens ⚙️ Deposit settings → <b>Fulfilment</b> and charges the remaining balance to the same saved PayPal account. Both transactions are listed on the reservation.</li>
+            </ol>
+          </details>
+        </div>`;
+    }
+
+    function settingsModal() {
+      return `
+        <div class="ps-modal hidden" id="ps-modal">
+          <div class="ps-modal-card">
+            <h3>⚙️ Deposit settings <span class="muted">· merchant</span></h3>
+            <p class="muted">Choose what a buyer pays today when reserving a pre-order.</p>
+
+            <label class="ps-radio">
+              <input type="radio" name="ps-deposit-mode" value="none" />
+              <span><strong>No deposit (0%)</strong><br /><span class="muted">Link the PayPal account only — $0.00 charged today.</span></span>
+            </label>
+            <label class="ps-radio">
+              <input type="radio" name="ps-deposit-mode" value="percent" />
+              <span><strong>Percentage deposit</strong><br /><span class="muted">Charge a share of the price now, the rest before shipping.</span></span>
+            </label>
+
+            <div class="field">
+              <label for="ps-percent">Deposit percentage of the product price</label>
+              <input id="ps-percent" type="number" min="0" max="100" step="1" value="20" />
+            </div>
+
+            <div class="field">
+              <label for="ps-production-percent">Production-stage deposit % <span class="muted">(charged later, on demand)</span></label>
+              <input id="ps-production-percent" type="number" min="0" max="100" step="1" value="30" />
+              <div class="muted" style="margin-top:6px;line-height:1.5">
+                Buyers can reserve at 0% today. When production starts, press
+                <b>Charge production deposit</b> to collect this percentage from the saved PayPal account.
+              </div>
+            </div>
+
+            <div class="ps-preview" id="ps-preview"></div>
+
+            <div class="ps-modal-actions">
+              <button class="btn secondary" id="ps-close-settings">Cancel</button>
+              <button class="btn" id="ps-save-settings">Save settings</button>
+            </div>
+
+            <div class="ps-fulfil">
+              <h4>🚚 Fulfilment — ship pre-orders</h4>
+              <p class="muted">
+                When the product is ready to ship, charge the remaining balance to the
+                saved PayPal account (vault id) and mark the pre-order shipped.
+                The buyer doesn't need to do anything.
+              </p>
+              <div class="ps-fulfil-batch">
+                <button class="btn secondary" id="ps-charge-production">🏭 Charge production deposit for all</button>
+              </div>
+              <div id="ps-fulfil-status" class="hidden"></div>
+              <div id="ps-fulfil-list"></div>
+              <div class="ps-danger">
+                <button class="link-btn" id="ps-clear-all">
+                  🧹 Clear ALL demo reservations (every buyer)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>`;
     }
 
     async function renderProduct() {
@@ -55,6 +171,22 @@
       const p = currentProduct;
 
       document.title = `${p.name} - LumenX Tactical`;
+
+      if (p.presale) {
+        document.getElementById("product-detail").innerHTML = `
+          <div class="product-hero">${Store.thumbSVG(p, 600, 460)}</div>
+          <div class="product-info">
+            <h1>${p.name}</h1>
+            <div class="tagline">${p.tagline}</div>
+            <span class="price">${Store.money(p.price)}</span>
+            <p class="muted">${p.description}</p>
+            <ul class="specs">${p.specs.map((s) => `<li>${s}</li>`).join("")}</ul>
+            ${presalePanel(p)}
+          </div>
+          ${settingsModal()}`;
+        return;
+      }
+
       document.getElementById("product-detail").innerHTML = `
         <div class="product-hero">${Store.thumbSVG(p, 600, 460)}</div>
         <div class="product-info">
@@ -90,6 +222,13 @@
 
     window.addEventListener("load", async () => {
       await renderProduct();
+
+      // Pre-order product: vault-without-purchase flow (no cart / no ECS).
+      if (currentProduct.presale) {
+        await Presale.mount({ productId: currentProduct.id });
+        return;
+      }
+
       // Buy THIS product directly (express checkout shortcut from product page)
       const getItems = () => [{ id: currentProduct.id, qty: getQty() }];
       await Promise.all([
