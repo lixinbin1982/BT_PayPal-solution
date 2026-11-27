@@ -94,6 +94,26 @@ const products = [
       "USB-C PD 30W fast charge",
       "Ships March 2027 (pre-order)"
     ]
+  },
+  {
+    id: "aurora-s1-trial",
+    name: "Aurora S1 Pro",
+    tagline: "Try it free for 30 days — pay only if you keep it",
+    price: 219.0,
+    badge: "30-Day Trial",
+    trial: true,
+    trialDays: 30,
+    color1: "#101e22",
+    color2: "#2dd4bf",
+    description:
+      "The Aurora S1 Pro is a 2,200-lumen all-rounder with a magnetic dock, 30-day runtime on eco mode and a lifetime warranty. Take it home for 30 days: we save your PayPal account today, and only charge on day 30 if you decide to keep it. Not for you? Cancel any time in the first 30 days and send it back with our prepaid return label.",
+    specs: [
+      "2,200 lumens / 260 m throw",
+      "30 days of trial — no charge today",
+      "Magnetic charging dock included",
+      "Prepaid return label if you cancel",
+      "Lifetime warranty when purchased"
+    ]
   }
 ];
 

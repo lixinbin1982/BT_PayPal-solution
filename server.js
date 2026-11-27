@@ -1405,6 +1405,364 @@ async function chargeVault({ vaultId, amount, description }) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  TRIAL SCENARIO                                                    */
+/*  "Try 30 days, pay only if you keep it"                            */
+/*                                                                    */
+/*  Vault without purchase saves the buyer's PayPal account during    */
+/*  the trial sign-up — no order and no charge. Order details (product */
+/*  description, shipping address, qty) are captured at that moment.  */
+/*  The merchant charges the full price only when the trial ends      */
+/*  (or with the "simulate day 30" button in the demo). Within the    */
+/*  trial window the buyer can cancel: the payment token is deleted   */
+/*  and a prepaid return label is issued.                             */
+/* ------------------------------------------------------------------ */
+
+const TRIAL_STORE_FILE = path.join(__dirname, "data", "trial-store.json");
+const trialStore = { trials: [], vaults: {} };
+
+(function loadTrialStore() {
+  try {
+    if (!fs.existsSync(TRIAL_STORE_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(TRIAL_STORE_FILE, "utf8"));
+    if (Array.isArray(raw.trials)) trialStore.trials = raw.trials;
+    if (raw.vaults && typeof raw.vaults === "object") trialStore.vaults = raw.vaults;
+    console.log(`Trial store loaded: ${trialStore.trials.length} trial(s)`);
+  } catch (err) {
+    console.warn("Trial store load failed (starting empty):", err.message);
+  }
+})();
+
+function persistTrialStore() {
+  try {
+    fs.mkdirSync(path.dirname(TRIAL_STORE_FILE), { recursive: true });
+    fs.writeFileSync(TRIAL_STORE_FILE, JSON.stringify(trialStore, null, 2));
+  } catch (err) {
+    console.warn("Trial store save failed:", err.message);
+  }
+}
+
+function trialDaysLeft(trial) {
+  if (!trial || !trial.trialEndsAt) return null;
+  const ms = new Date(trial.trialEndsAt).getTime() - Date.now();
+  return Math.max(0, Math.ceil(ms / 86400000));
+}
+
+function trialPublic(trial) {
+  if (!trial) return null;
+  return { ...trial, daysLeft: trialDaysLeft(trial) };
+}
+
+function findTrial(id) {
+  return trialStore.trials.find((t) => t.id === id);
+}
+
+/** Storefront state: product, the buyer's trial (if any) and pricing. */
+app.get("/api/trial/state", (req, res) => {
+  const buyerId = req.query.buyerId;
+  const productId = req.query.productId;
+  const product = productId ? getProduct(productId) : null;
+
+  const trial = buyerId
+    ? trialStore.trials
+        .filter((t) => t.buyerId === buyerId && (!productId || t.productId === productId))
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0] || null
+    : null;
+
+  res.json({
+    product:
+      product && product.trial
+        ? {
+            id: product.id,
+            name: product.name,
+            price: product.price,
+            description: product.description,
+            trialDays: product.trialDays || 30
+          }
+        : null,
+    trial: trialPublic(trial),
+    quote: product
+      ? {
+          unitPrice: product.price.toFixed(2),
+          total: product.price.toFixed(2),
+          currency: "USD",
+          chargeOn: `Day ${product.trialDays || 30}`
+        }
+      : null
+  });
+});
+
+/**
+ * Step 1 — capture the order details and create the vault setup token.
+ * Nothing is charged; the buyer is only approving "save my PayPal account".
+ */
+app.post("/api/trial/setup-token", async (req, res) => {
+  const body = req.body || {};
+  const buyerId = typeof body.buyerId === "string" ? body.buyerId.slice(0, 64) : "";
+  const product = getProduct(body.productId);
+  const qty = Math.max(1, Math.min(3, parseInt(body.qty, 10) || 1));
+  const s = body.shipping || {};
+
+  if (!buyerId) return res.status(400).json({ error: "buyerId is required" });
+  if (!product || !product.trial) {
+    return res.status(400).json({ error: "Unknown trial product" });
+  }
+  const required = ["firstName", "lastName", "streetAddress", "locality", "region", "postalCode"];
+  const missing = required.filter((k) => !String(s[k] || "").trim());
+  if (missing.length) {
+    return res.status(400).json({ error: `Missing shipping fields: ${missing.join(", ")}` });
+  }
+
+  const trialId = `TRL-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+  const trial = {
+    id: trialId,
+    buyerId,
+    productId: product.id,
+    productName: product.name,
+    productDescription: product.description,
+    qty,
+    unitPrice: product.price,
+    total: round2(product.price * qty).toFixed(2),
+    currency: "USD",
+    trialDays: product.trialDays || 30,
+    status: "PENDING_APPROVAL",
+    shipping: {
+      firstName: String(s.firstName).trim(),
+      lastName: String(s.lastName).trim(),
+      streetAddress: String(s.streetAddress).trim(),
+      apartment: String(s.apartment || "").trim(),
+      locality: String(s.locality).trim(),
+      region: String(s.region).trim().toUpperCase(),
+      postalCode: String(s.postalCode).trim(),
+      countryCode: String(s.countryCode || "US").toUpperCase(),
+      phone: String(s.phone || "").trim()
+    },
+    note: String(body.note || "").slice(0, 200),
+    vault: null,
+    chargeOrder: null,
+    createdAt: new Date().toISOString(),
+    startedAt: null,
+    trialEndsAt: null,
+    chargedAt: null,
+    cancelledAt: null,
+    returnLabel: null
+  };
+  trialStore.trials.unshift(trial);
+  persistTrialStore();
+
+  try {
+    const rp = body.returnPath;
+    const returnPath =
+      typeof rp === "string" && rp.startsWith("/") && !rp.startsWith("//")
+        ? rp
+        : `/product.html?id=${encodeURIComponent(product.id)}`;
+    const sep = returnPath.includes("?") ? "&" : "?";
+
+    const { body: rawBody } = await vaultController.createSetupToken({
+      body: {
+        customer: { id: buyerId },
+        paymentSource: {
+          paypal: {
+            description: `30-day trial — ${product.name}`,
+            usageType: "MERCHANT",
+            customerType: "CONSUMER",
+            permitMultiplePaymentTokens: true,
+            // The shipping address captured at trial sign-up is attached to
+            // the vault setup as well, so PayPal shows the same address.
+            shipping: {
+              name: { fullName: `${trial.shipping.firstName} ${trial.shipping.lastName}` },
+              type: "SHIPPING",
+              address: {
+                addressLine1: trial.shipping.streetAddress,
+                addressLine2: trial.shipping.apartment || undefined,
+                adminArea2: trial.shipping.locality,
+                adminArea1: trial.shipping.region,
+                postalCode: trial.shipping.postalCode,
+                countryCode: trial.shipping.countryCode
+              }
+            },
+            experienceContext: {
+              brandName: "LumenX Tactical",
+              locale: "en-US",
+              returnUrl: `${baseUrl(req)}${returnPath}${sep}trialReturn=true`,
+              cancelUrl: `${baseUrl(req)}${returnPath}${sep}trialCancel=true`,
+              vaultInstruction: VaultInstructionAction.OnPayerApproval
+            }
+          }
+        }
+      },
+      paypalRequestId: crypto.randomUUID()
+    });
+    const setup = JSON.parse(rawBody);
+    res.status(201).json({
+      trial: trialPublic(trial),
+      setupToken: { id: setup.id, status: setup.status }
+    });
+  } catch (err) {
+    // Do not leave a half-created trial behind if PayPal rejected the setup.
+    trialStore.trials = trialStore.trials.filter((t) => t.id !== trial.id);
+    persistTrialStore();
+    handlePayPalError(err, res);
+  }
+});
+
+/** Step 2 — buyer approved: exchange the setup token, start the 30 days. */
+app.post("/api/trial/confirm", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const trial = findTrial(body.trialId);
+    if (!trial) return res.status(404).json({ error: "Trial not found" });
+    if (trial.status === "TRIAL_ACTIVE") {
+      return res.json({ trial: trialPublic(trial), duplicate: true });
+    }
+    if (trial.status !== "PENDING_APPROVAL") {
+      return res.status(409).json({ error: `Trial is ${trial.status}` });
+    }
+    if (!body.setupTokenId) return res.status(400).json({ error: "setupTokenId is required" });
+
+    const { body: tokenBody } = await vaultController.createPaymentToken({
+      body: {
+        paymentSource: {
+          token: { id: body.setupTokenId, type: VaultTokenRequestType.SetupToken }
+        }
+      },
+      paypalRequestId: crypto.randomUUID()
+    });
+    const token = JSON.parse(tokenBody);
+    const pp = (token.payment_source && token.payment_source.paypal) || {};
+    const vaultRecord = {
+      vaultId: token.id,
+      email: pp.email_address,
+      payerId: pp.payer_id,
+      name: pp.name ? `${pp.name.given_name || ""} ${pp.name.surname || ""}`.trim() : "",
+      createdAt: new Date().toISOString(),
+      productId: trial.productId,
+      source: "vault-without-purchase"
+    };
+    trialStore.vaults[trial.buyerId] = vaultRecord;
+
+    const started = new Date();
+    trial.vault = {
+      vaultId: vaultRecord.vaultId,
+      email: vaultRecord.email,
+      name: vaultRecord.name,
+      payerId: vaultRecord.payerId
+    };
+    trial.status = "TRIAL_ACTIVE";
+    trial.startedAt = started.toISOString();
+    trial.trialEndsAt = new Date(
+      started.getTime() + trial.trialDays * 86400000
+    ).toISOString();
+    persistTrialStore();
+
+    res.json({
+      trial: trialPublic(trial),
+      note: `Trial started. Nothing charged today — we will charge $${trial.total} on day ${trial.trialDays} unless the buyer cancels.`
+    });
+  } catch (err) {
+    handlePayPalError(err, res);
+  }
+});
+
+/** Day-30 charge (or the "simulate day 30" button in the demo). */
+app.post("/api/trial/:id/charge", async (req, res) => {
+  try {
+    const trial = findTrial(req.params.id);
+    if (!trial) return res.status(404).json({ error: "Trial not found" });
+    if (trial.status === "CHARGED") {
+      return res.status(409).json({ error: "Trial already charged", trial: trialPublic(trial) });
+    }
+    if (trial.status !== "TRIAL_ACTIVE") {
+      return res.status(409).json({ error: `Cannot charge a trial that is ${trial.status}` });
+    }
+    if (!trial.vault || !trial.vault.vaultId) {
+      return res.status(400).json({ error: "No saved PayPal account for this trial" });
+    }
+
+    const order = await chargeVault({
+      vaultId: trial.vault.vaultId,
+      amount: trial.total,
+      description: `30-day trial purchase — ${trial.productName} × ${trial.qty}`
+    });
+    trial.chargeOrder = order;
+    if (order.status === "COMPLETED") {
+      trial.status = "CHARGED";
+      trial.chargedAt = new Date().toISOString();
+    } else {
+      trial.status = "CHARGE_PENDING";
+    }
+    persistTrialStore();
+
+    res.json({
+      charged: order.status === "COMPLETED",
+      trial: trialPublic(trial),
+      order,
+      note:
+        order.status === "COMPLETED"
+          ? `Trial ended — $${order.amount} charged to the saved PayPal account.`
+          : `Charge status: ${order.status}`
+    });
+  } catch (err) {
+    handlePayPalError(err, res);
+  }
+});
+
+/**
+ * Buyer cancels inside the 30-day window: delete the vaulted payment token
+ * and issue a prepaid return label. Nothing is charged.
+ */
+app.post("/api/trial/:id/cancel", async (req, res) => {
+  try {
+    const trial = findTrial(req.params.id);
+    if (!trial) return res.status(404).json({ error: "Trial not found" });
+    if (trial.status === "CHARGED") {
+      return res.status(409).json({
+        error: "Trial was already charged — use the return/refund process instead"
+      });
+    }
+    if (trial.status === "CANCELLED") {
+      return res.json({ cancelled: true, trial: trialPublic(trial) });
+    }
+
+    let tokenDeleted = false;
+    if (trial.vault && trial.vault.vaultId) {
+      try {
+        await vaultController.deletePaymentToken(trial.vault.vaultId);
+        tokenDeleted = true;
+      } catch (err) {
+        console.warn("trial cancel: deletePaymentToken failed:", err.message);
+      }
+    }
+
+    trial.status = "CANCELLED";
+    trial.cancelledAt = new Date().toISOString();
+    trial.returnLabel = `LX-RET-${Date.now().toString(36).toUpperCase()}`;
+    trial.returnInstructions =
+      "Print the prepaid label, pack the light in its original box and drop it at any carrier point within 14 days.";
+    if (trialStore.vaults[trial.buyerId]) delete trialStore.vaults[trial.buyerId];
+
+    persistTrialStore();
+    res.json({
+      cancelled: true,
+      tokenDeleted,
+      trial: trialPublic(trial),
+      note: "Trial cancelled — PayPal account unlinked and a prepaid return label was issued."
+    });
+  } catch (err) {
+    handlePayPalError(err, res);
+  }
+});
+
+/** Merchant list of trials (demo/back-office view). */
+app.get("/api/trial/list", (req, res) => {
+  const buyerId = req.query.buyerId;
+  const list = trialStore.trials
+    .filter((t) => !buyerId || t.buyerId === buyerId)
+    .slice(0, 50)
+    .map(trialPublic);
+  res.json({ trials: list });
+});
+
+/* ------------------------------------------------------------------ */
 /*  Braintree - via Braintree Server SDK                               */
 /* ------------------------------------------------------------------ */
 

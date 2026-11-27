@@ -39,11 +39,22 @@ A deployable demo flashlight store (Olight-style) for demonstrating PayPal and B
   the next customer starts from a clean "Reserve Now" flow. The merchant modal also has
   **Clear ALL demo reservations** for kiosk-style demos. Deposit settings are kept.
 
+**PayPal — Vault WITHOUT purchase (30-day trial scenario)**
+
+- New trial product **Aurora S1 Pro** (`/product.html?id=aurora-s1-trial`): *try it free for 30 days, pay only if
+  you keep it*
+- Sign-up captures the **order details** (product description, qty, note) and the **shipping address**, then opens
+  the PayPal vault-without-purchase sheet — no order, no charge on day 0
+- **Day-30 charge**: the full price is charged to the saved PayPal account (demo button
+  *“Merchant demo: simulate day 30 → charge”*); the reservation shows the PayPal order + capture id
+- **Cancel inside 30 days**: the payment token is deleted and a prepaid **return label** is issued; nothing is charged
+
 ## Pages
 
 `/` home · `/product.html?id=…` product · `/cart.html` cart · `/checkout.html` checkout (PayPal review mode or Braintree payment mode) · `/status.html` purchase status
 
 Pre-order scenario page: `/product.html?id=nova-x1-presale`
+Trial scenario page: `/product.html?id=aurora-s1-trial`
 
 ## Run locally
 
@@ -90,6 +101,19 @@ Works the same on Railway or any Node 18+ host.
 
 State is persisted to `data/presale-store.json` (git-ignored) so settings and reservations survive restarts.
 
+## 30-day trial API (vault without purchase)
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET`  | `/api/trial/state?buyerId=&productId=` | Product, the buyer's trial and day-30 pricing |
+| `POST` | `/api/trial/setup-token` | Save order details (description + shipping address) and create a vault setup token |
+| `POST` | `/api/trial/confirm` | Exchange the approved setup token → payment token, start the 30-day clock |
+| `POST` | `/api/trial/:id/charge` | Day-30 charge (or the demo "simulate day 30" button) |
+| `POST` | `/api/trial/:id/cancel` | Cancel inside 30 days: delete payment token + issue prepaid return label |
+| `GET`  | `/api/trial/list?buyerId=` | List trials (demo back-office view) |
+
+Trial state is persisted to `data/trial-store.json` (git-ignored).
+
 ## Project structure
 
 ```
@@ -104,6 +128,7 @@ public/
   js/store.js                 Catalog + localStorage cart
   js/paypal-ecs.js            PayPal JS SDK v6 session (continue + app switch)
   js/presale.js               Pre-order vault-without-purchase session + deposit settings
+  js/trial.js                 30-day trial: order details, vault, day-30 charge / cancel + return
   js/express-wallets.js       Google Pay / Apple Pay express buttons (Braintree)
   js/braintree-checkout.js    Fastlane + Drop-in checkout
   css/style.css               Dark Olight-style theme

@@ -99,6 +99,8 @@ const Store = (() => {
   function productCard(p) {
     const action = p.presale
       ? `<span class="btn secondary" style="padding:8px 16px;font-size:13px">Pre-Order →</span>`
+      : p.trial
+      ? `<span class="btn secondary" style="padding:8px 16px;font-size:13px">Try Free →</span>`
       : `<button class="btn secondary" style="padding:8px 16px;font-size:13px"
             onclick="event.preventDefault();Store.addToCart('${p.id}');Store.toast('Added to cart')">Add to Cart</button>`;
     return `

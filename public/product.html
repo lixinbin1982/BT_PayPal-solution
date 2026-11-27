@@ -25,6 +25,7 @@
       <nav class="nav-links">
         <a href="/#products">Flashlights</a>
         <a href="/product.html?id=nova-x1-presale">Pre-Order</a>
+        <a href="/product.html?id=aurora-s1-trial">30-Day Trial</a>
       </nav>
       <span class="sandbox-pill">Sandbox Demo</span>
       <a class="cart-link" href="#" onclick="ApiConsole.toggle();return false">📜 API Console</a>
@@ -44,6 +45,7 @@
   <script src="/js/paypal-ecs.js"></script>
   <script src="/js/express-wallets.js"></script>
   <script src="/js/presale.js"></script>
+  <script src="/js/trial.js"></script>
   <script>
     let currentProduct = null;
 
@@ -187,6 +189,20 @@
         return;
       }
 
+      if (p.trial) {
+        document.getElementById("product-detail").innerHTML = `
+          <div class="product-hero">${Store.thumbSVG(p, 600, 460)}</div>
+          <div class="product-info">
+            <h1>${p.name}</h1>
+            <div class="tagline">${p.tagline}</div>
+            <span class="price">${Store.money(p.price)}</span>
+            <p class="muted">${p.description}</p>
+            <ul class="specs">${p.specs.map((s) => `<li>${s}</li>`).join("")}</ul>
+            <div id="trial-panel"></div>
+          </div>`;
+        return;
+      }
+
       document.getElementById("product-detail").innerHTML = `
         <div class="product-hero">${Store.thumbSVG(p, 600, 460)}</div>
         <div class="product-info">
@@ -226,6 +242,12 @@
       // Pre-order product: vault-without-purchase flow (no cart / no ECS).
       if (currentProduct.presale) {
         await Presale.mount({ productId: currentProduct.id });
+        return;
+      }
+
+      // Trial product: capture order details, vault PayPal, charge on day 30.
+      if (currentProduct.trial) {
+        await Trial.mount({ productId: currentProduct.id });
         return;
       }
 

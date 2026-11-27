@@ -460,3 +460,41 @@ footer { border-top: 1px solid var(--border); padding: 26px 20px; text-align: ce
 .ps-danger { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); text-align: right; }
 .ps-danger .link-btn { font-size: 12px; }
 .status-badge.plain { background: rgba(255,255,255,.06); color: var(--text-dim); border: 1px solid var(--border); }
+
+/* ------------------------------------------------------------------ */
+/*  30-day trial scenario                                              */
+/* ------------------------------------------------------------------ */
+.trial-pill { background: linear-gradient(90deg, #14b8a6, #0ea5e9); }
+.trial-card {
+  margin-top: 20px; padding: 20px; max-width: 520px;
+  background: linear-gradient(180deg, rgba(45,212,191,.10), rgba(22,28,36,.92));
+  border: 1px solid #1f4d4a; border-radius: var(--radius);
+}
+.trial-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.trial-days { margin-left: auto; font-size: 12px; font-weight: 700; color: #7dd3fc; }
+.trial-progress {
+  height: 8px; border-radius: 999px; background: rgba(255,255,255,.08);
+  overflow: hidden; margin-bottom: 14px;
+}
+.trial-progress span { display: block; height: 100%; background: linear-gradient(90deg, #14b8a6, #38bdf8); }
+.trial-lines { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 8px 0; margin-bottom: 14px; }
+.trial-lines .line { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; color: var(--text-dim); }
+.trial-lines .line span:last-child, .trial-lines .line strong { color: var(--text); text-align: right; }
+.trial-section-title {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: var(--text-dim); margin: 12px 0 6px;
+}
+.trial-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.trial-address { font-size: 13px; line-height: 1.6; color: var(--text); word-break: break-word; }
+.trial-address code { font-size: 11px; color: var(--accent-2); }
+.trial-desc { font-size: 12px; line-height: 1.6; color: var(--text-dim); max-height: 96px; overflow: auto; }
+.trial-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+.trial-actions .btn { padding: 10px 16px; font-size: 12px; }
+.trial-return {
+  margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+  border: 1px dashed rgba(56,189,248,.45); background: rgba(56,189,248,.07);
+  font-size: 13px; line-height: 1.6;
+}
+.trial-return code { color: var(--accent-2); }
+.tr-fine { margin-top: 10px; line-height: 1.55; font-size: 12px; }
+@media (max-width: 520px) { .trial-two-col { grid-template-columns: 1fr; } }
