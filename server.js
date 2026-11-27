@@ -1580,13 +1580,20 @@ app.post("/api/trial/setup-token", async (req, res) => {
                 countryCode: trial.shipping.countryCode
               }
             },
-            experienceContext: {
-              brandName: "LumenX Tactical",
-              locale: "en-US",
-              returnUrl: `${baseUrl(req)}${returnPath}${sep}trialReturn=true`,
-              cancelUrl: `${baseUrl(req)}${returnPath}${sep}trialCancel=true`,
-              vaultInstruction: VaultInstructionAction.OnPayerApproval
-            }
+            // Mobile SDKs (paypal-ios / paypal-android) run their own approval
+            // session — they must NOT receive a web experience_context with a
+            // returnUrl, otherwise PayPal redirects straight back to the site.
+            ...(body.platform === "mobile"
+              ? {}
+              : {
+                  experienceContext: {
+                    brandName: "LumenX Tactical",
+                    locale: "en-US",
+                    returnUrl: `${baseUrl(req)}${returnPath}${sep}trialReturn=true`,
+                    cancelUrl: `${baseUrl(req)}${returnPath}${sep}trialCancel=true`,
+                    vaultInstruction: VaultInstructionAction.OnPayerApproval
+                  }
+                })
           }
         }
       },
