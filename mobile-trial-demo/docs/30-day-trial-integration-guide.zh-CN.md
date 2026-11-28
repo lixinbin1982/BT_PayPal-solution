@@ -117,7 +117,7 @@ GET /api/paypal/client-token → { "clientToken": "A21AA..." }                  
 ### 2.3 `POST /api/trial/confirm`
 
 ```json
-{ "trialId": "TRL-...", "setupTokenId": "6GC52567HF4671921" }
+{ "trialId": "TRL-...", "setupTokenId": "2WD55567M24150205" }
 ```
 
 服务端用 setup token 换 `vault_id`，返回 `TRIAL_ACTIVE` + `daysLeft: 30`。重复调用返回 `duplicate: true`。
@@ -126,7 +126,7 @@ GET /api/paypal/client-token → { "clientToken": "A21AA..." }                  
 
 ```json
 { "charged": true, "trial": { "status": "CHARGED",
-  "chargeOrder": { "id": "1PR38567TT384011A", "captureId": "1A6163386N4662941" } } }
+  "chargeOrder": { "id": "69394783675966322", "captureId": "4YB33662KT316483G" } } }
 ```
 
 已扣过再调 → `409`。
@@ -135,19 +135,12 @@ GET /api/paypal/client-token → { "clientToken": "A21AA..." }                  
 
 ```json
 { "cancelled": true, "tokenDeleted": true,
-  "trial": { "status": "CANCELLED", "returnLabel": "LX-RET-MWZMJ8IA" } }
+  "trial": { "status": "CANCELLED", "returnLabel": "LX-RET-MWZMOPK6" } }
 ```
 
 先 `DELETE /v3/vault/payment-tokens/{vault_id}`；删除失败只记 warning，仍标记 `CANCELLED`。
 
-### 2.6 PayPal 调用对照
-
-| 动作 | PayPal API | 仓库位置 |
-|---|---|---|
-| 建「保存账户」会话 | `POST /v3/vault/setup-tokens` | `server.js:1581`（`paypalRest`） |
-| 换长期 vault | `POST /v3/vault/payment-tokens` | `server.js:1706`（`paypalRest`） |
-| 第 30 天扣款 | `POST /v2/checkout/orders` + `/capture` | `server.js:1421` `chargeVault()` |
-| 取消解绑 | `DELETE /v3/vault/payment-tokens/{id}` | `server.js:1814`（`paypalRest`） |
+### 2.6 PayPal 请求体
 
 setup token 关键字段：
 
@@ -173,7 +166,7 @@ setup token 关键字段：
 {
   intent: "CAPTURE",
   purchase_units: [{ amount: { currency_code: "USD", value: "219.00" } }],  // 必须字符串
-  payment_source: { paypal: { vault_id: "6h7591983c074291e" } }
+  payment_source: { paypal: { vault_id: "5t051783ht023823h" } }
 }
 // 必须带 PayPal-Request-Id（SDK: paypalRequestId）
 ```

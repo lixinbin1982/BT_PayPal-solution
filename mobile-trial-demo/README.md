@@ -27,7 +27,7 @@ cd android && ./gradlew assembleDebug   # needs local.properties with sdk.dir + 
 
 ## Verified e2e (sandbox)
 
-- iOS: buyer `190113266-test@qq.com` → approval → charge `$219` order `9W081217JL3431118` capture `0AE52604KR831180E` COMPLETED
+- iOS: buyer `190113266-test@qq.com` → approval → charge `$219` order `69394783675966322` capture `4YB33662KT316483G` COMPLETED
 - Android: buyer `190113266-test@qq.com` → approval → charge `$219` order `0HE37851X94481731` capture `5YW85984YR9957912` COMPLETED
 
 ## Screen-recording reels
