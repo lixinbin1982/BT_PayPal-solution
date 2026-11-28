@@ -64,4 +64,4 @@ Verify with the server log:
 paypalRest POST /v3/vault/setup-tokens cmid=bf5188fd…
 ```
 
-Full write-up (Chinese): `docs/30-day-trial-integration-guide.zh-CN.md` §6.
+Full write-up (Chinese, PDF): `docs/30-day-trial-integration-guide.zh-CN.pdf` §6.
