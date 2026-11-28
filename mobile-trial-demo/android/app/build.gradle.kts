@@ -26,6 +26,7 @@ android {
 
 dependencies {
     implementation("com.paypal.android:paypal-web-payments:2.3.0")
+    implementation("com.paypal.android:fraud-protection:2.3.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.core:core-ktx:1.13.1")
 }

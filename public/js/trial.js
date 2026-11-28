@@ -35,6 +35,10 @@ const Trial = (() => {
     return id;
   }
 
+  /** FraudNet CMID (device data) — sent on every PayPal-backed call. */
+  const riskHeaders = () =>
+    (window.PayPalRisk && window.PayPalRisk.headers) ? window.PayPalRisk.headers() : {};
+
   function say(msg, cls) {
     const el = $("#tr-status");
     if (!el) return;
@@ -304,7 +308,7 @@ const Trial = (() => {
       await initSdk();
       const res = await fetch("/api/trial/setup-token", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...riskHeaders() },
         body: JSON.stringify({
           buyerId: buyerId(),
           productId,
@@ -347,7 +351,7 @@ const Trial = (() => {
     try {
       const res = await fetch("/api/trial/confirm", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...riskHeaders() },
         body: JSON.stringify({
           trialId: savedSetup.trialId,
           setupTokenId,
@@ -371,7 +375,9 @@ const Trial = (() => {
     if (!t) return;
     if (!confirm("Cancel the trial and return the product?\n\nThe saved PayPal account will be unlinked and nothing will be charged.")) return;
     try {
-      const res = await fetch(`/api/trial/${encodeURIComponent(t.id)}/cancel`, { method: "POST" });
+      const res = await fetch(`/api/trial/${encodeURIComponent(t.id)}/cancel`, {
+        method: "POST", headers: { ...riskHeaders() }
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(errText(data));
       state.trial = data.trial;
@@ -387,7 +393,9 @@ const Trial = (() => {
     if (!t) return;
     if (!confirm(`Simulate day ${t.trialDays} and charge ${money(t.total)} to the saved PayPal account?`)) return;
     try {
-      const res = await fetch(`/api/trial/${encodeURIComponent(t.id)}/charge`, { method: "POST" });
+      const res = await fetch(`/api/trial/${encodeURIComponent(t.id)}/charge`, {
+        method: "POST", headers: { ...riskHeaders() }
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(errText(data));
       state.trial = data.trial;

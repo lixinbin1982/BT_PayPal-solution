@@ -10,6 +10,7 @@
 		1C138B5F7379395A7EC2C219 /* DemoRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C3B85CC307180518BE830AF /* DemoRecordingTests.swift */; };
 		30718FBDC4D7D405276D3B16 /* PayPalWebPayments in Frameworks */ = {isa = PBXBuildFile; productRef = C65AA6EA8050CEF3398F25C3 /* PayPalWebPayments */; };
 		47D74959C5113ACFAF88BB37 /* TrialUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70C074961197BEEAB02274EC /* TrialUITests.swift */; };
+		495727F970CA38EBD1BE98E2 /* FraudProtection in Frameworks */ = {isa = PBXBuildFile; productRef = 968B4A299AE8328AA88E467E /* FraudProtection */; };
 		5BE19DCC223245575930B2DA /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B19CC483256EF2ADEF5B8F5 /* ContentView.swift */; };
 		BB101D55DE621A2088DEEBB1 /* CorePayments in Frameworks */ = {isa = PBXBuildFile; productRef = 3987A8695BDB1EBA1CBF741C /* CorePayments */; };
 		D9DC706E67C58B825CF64264 /* TrialVaultDemoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 250E5CA6BC72227907098D57 /* TrialVaultDemoApp.swift */; };
@@ -41,6 +42,7 @@
 			files = (
 				30718FBDC4D7D405276D3B16 /* PayPalWebPayments in Frameworks */,
 				BB101D55DE621A2088DEEBB1 /* CorePayments in Frameworks */,
+				495727F970CA38EBD1BE98E2 /* FraudProtection in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -119,6 +121,7 @@
 			packageProductDependencies = (
 				C65AA6EA8050CEF3398F25C3 /* PayPalWebPayments */,
 				3987A8695BDB1EBA1CBF741C /* CorePayments */,
+				968B4A299AE8328AA88E467E /* FraudProtection */,
 			);
 			productName = TrialVaultDemo;
 			productReference = EE66A41C7E150754B17E2E1B /* TrialVaultDemo.app */;
@@ -430,6 +433,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 75B0007261291EAB056862BE /* XCRemoteSwiftPackageReference "paypal-ios" */;
 			productName = CorePayments;
+		};
+		968B4A299AE8328AA88E467E /* FraudProtection */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 75B0007261291EAB056862BE /* XCRemoteSwiftPackageReference "paypal-ios" */;
+			productName = FraudProtection;
 		};
 		C65AA6EA8050CEF3398F25C3 /* PayPalWebPayments */ = {
 			isa = XCSwiftPackageProductDependency;

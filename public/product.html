@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Product - LumenX Tactical</title>
   <link rel="stylesheet" href="/css/style.css" />
+  <!-- PayPal FraudNet: device fingerprint + CMID for Risk Services (load first) -->
+  <script src="/js/fraudnet.js"></script>
   <!-- PayPal JS SDK v6 (sandbox) -->
   <script src="https://www.sandbox.paypal.com/web-sdk/v6/core" defer></script>
   <!-- Braintree JS (Google Pay / Apple Pay express buttons) -->
@@ -39,6 +41,12 @@
   </main>
 
   <footer>LumenX Tactical — sandbox demo. No real charges are made.</footer>
+
+  <!-- FraudNet fallback when JavaScript is disabled. Render the CMID server-side
+       if you need real no-JS coverage; the demo leaves it empty. -->
+  <noscript>
+    <img src="https://c.paypal.com/v1/r/d/b/ns?f=&s=lumenx-trial&js=0&r=1" width="1" height="1" alt="" />
+  </noscript>
 
   <script src="/js/store.js"></script>
   <script src="/js/api-console.js"></script>

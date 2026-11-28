@@ -10,6 +10,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.paypal.android.corepayments.CoreConfig
 import com.paypal.android.corepayments.Environment
+import com.paypal.android.fraudprotection.PayPalDataCollector
 import com.paypal.android.paypalwebpayments.PayPalPresentAuthChallengeResult
 import com.paypal.android.paypalwebpayments.PayPalWebCheckoutClient
 import com.paypal.android.paypalwebpayments.PayPalWebCheckoutFinishVaultResult
@@ -46,6 +47,7 @@ class MainActivity : AppCompatActivity() {
 
     private var client: PayPalWebCheckoutClient? = null
     private var clientId: String? = null
+    private var clientMetadataId: String = ""
     private var buyerId: String = ""
     private var trialId: String? = null
     private var setupTokenId: String? = null
@@ -59,8 +61,7 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit().putString("buyerId", it).apply()
             }
         buildUi()
-        fetchClientId()
-        restoreTrial()
+        fetchClientId()   // collects Magnes CMID first, then restores the trial
     }
 
     private fun buildUi() {
@@ -110,6 +111,9 @@ class MainActivity : AppCompatActivity() {
         conn.requestMethod = method
         conn.connectTimeout = 20000
         conn.readTimeout = 45000
+        if (clientMetadataId.isNotEmpty()) {
+            conn.setRequestProperty("PayPal-Client-Metadata-Id", clientMetadataId)
+        }
         if (body != null) {
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/json")
@@ -122,10 +126,27 @@ class MainActivity : AppCompatActivity() {
         return JSONObject(text)
     }
 
+    /**
+     * Magnes (PayPal Risk SDK): collects device data once per app launch and
+     * returns the PayPal-Client-Metadata-Id that our server forwards to PayPal.
+     */
+    private fun collectDeviceData() {
+        try {
+            val id = clientId ?: return
+            val collector = PayPalDataCollector(CoreConfig(id, Environment.SANDBOX))
+            clientMetadataId = collector.collectDeviceData(this)
+            ui { log("Magnes CMID ${clientMetadataId.take(8)}… (len=${clientMetadataId.length})") }
+        } catch (e: Exception) {
+            ui { log("Magnes failed: ${e.message}") }
+        }
+    }
+
     private fun fetchClientId() {
         Thread {
             try {
                 clientId = request("GET", "/api/config").getString("paypalClientId")
+                collectDeviceData()   // sets clientMetadataId before any PayPal-backed call
+                restoreTrial()
                 ui { log("PayPal client id loaded") }
             } catch (e: Exception) {
                 ui { log("config error: ${e.message}") }
@@ -147,7 +168,9 @@ class MainActivity : AppCompatActivity() {
                         log("Restored ${t.getString("id")}")
                     }
                 }
-            } catch (_: Exception) { /* no trial yet */ }
+            } catch (e: Exception) {
+                ui { log("restore failed: ${e.message}") }
+            }
         }.start()
     }
 

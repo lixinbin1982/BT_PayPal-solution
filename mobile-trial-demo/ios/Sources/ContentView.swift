@@ -1,5 +1,6 @@
 import SwiftUI
 import PayPalWebPayments
+import FraudProtection
 import CorePayments
 
 // MARK: - API models
@@ -34,6 +35,7 @@ final class TrialModel: ObservableObject {
     let buyerId: String
 
     private var clientID: String?
+    private var clientMetadataId: String = ""
     private var paypalClient: PayPalWebCheckoutClient?
     private var trial: TrialInfo?
     private var pending: (trialId: String, setupTokenId: String)?
@@ -95,6 +97,9 @@ final class TrialModel: ObservableObject {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.timeoutInterval = 45
+        if !clientMetadataId.isEmpty {
+            req.setValue(clientMetadataId, forHTTPHeaderField: "PayPal-Client-Metadata-Id")
+        }
         if let body {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -109,6 +114,19 @@ final class TrialModel: ObservableObject {
 
     private func loadClientID() async throws -> String {
         let cfg: ConfigResponse = try await request("GET", "/api/config", as: ConfigResponse.self)
+        if clientMetadataId.isEmpty {
+            // Magnes (PayPal Risk SDK) — device data for PayPal Risk Services.
+            // Returns `{"correlation_id":"<32-char CMID>"}`; we forward the id only.
+            let raw = PayPalDataCollector(
+                config: CoreConfig(clientID: cfg.paypalClientId, environment: .sandbox)
+            ).collectDeviceData()
+            if let data = raw.data(using: .utf8),
+               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let id = json["correlation_id"] as? String, !id.isEmpty {
+                clientMetadataId = id
+            }
+            log("Magnes CMID \(String(clientMetadataId.prefix(8)))…")
+        }
         return cfg.paypalClientId
     }
 

@@ -97,6 +97,74 @@ const ordersController = new OrdersController(paypalClient);
 const vaultController = new VaultController(paypalClient);
 
 /* ------------------------------------------------------------------ */
+/*  FraudNet (web) / Magnes (mobile) — PayPal-Client-Metadata-Id       */
+/* ------------------------------------------------------------------ */
+// PayPal's server SDK does not expose the PayPal-Client-Metadata-Id header on
+// the Vault endpoints, so the vault calls below go through these tiny REST
+// helpers instead. Orders keep using the SDK (it accepts the CMID directly).
+let paypalTokenCache = { token: null, expiresAt: 0 };
+
+async function paypalAccessToken() {
+  if (paypalTokenCache.token && Date.now() < paypalTokenCache.expiresAt) {
+    return paypalTokenCache.token;
+  }
+  const auth = Buffer.from(`${PAYPAL_CLIENT_ID}:${PAYPAL_CLIENT_SECRET}`).toString("base64");
+  const res = await fetch(`${PAYPAL_API_BASE}/v1/oauth2/token`, {
+    method: "POST",
+    headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "client_credentials" })
+  });
+  const data = await res.json();
+  if (!res.ok || !data.access_token) {
+    const err = new Error("PayPal oauth token failed");
+    err.statusCode = 502;
+    err.body = JSON.stringify(data);
+    err.isPayPalRest = true;
+    throw err;
+  }
+  paypalTokenCache = {
+    token: data.access_token,
+    expiresAt: Date.now() + Math.max(60, (data.expires_in || 3600) - 300) * 1000
+  };
+  return data.access_token;
+}
+
+/**
+ * The CMID comes from FraudNet (web) or Magnes (mobile) on the client and must
+ * ride along on every PayPal API call that belongs to the same buyer session.
+ */
+function requestClientMetadataId(req) {
+  const raw =
+    (req.get && req.get("PayPal-Client-Metadata-Id")) ||
+    (req.body && req.body.clientMetadataId) ||
+    "";
+  return /^[A-Za-z0-9._-]{8,64}$/.test(raw) ? raw : "";
+}
+
+async function paypalRest(path, { method = "GET", body, cmid, requestId } = {}) {
+  const token = await paypalAccessToken();
+  const headers = { Authorization: `Bearer ${token}` };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (cmid) headers["PayPal-Client-Metadata-Id"] = cmid;
+  if (requestId) headers["PayPal-Request-Id"] = requestId;
+  console.log(`paypalRest ${method} ${path}${cmid ? ` cmid=${cmid.slice(0, 8)}…` : " (no cmid)"}`);
+  const res = await fetch(`${PAYPAL_API_BASE}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    const err = new Error(`PayPal ${res.status} ${path}`);
+    err.statusCode = res.status;
+    err.body = text;
+    err.isPayPalRest = true;
+    throw err;
+  }
+  return text ? JSON.parse(text) : {};
+}
+
+/* ------------------------------------------------------------------ */
 /*  Braintree gateway (server SDK)                                     */
 /* ------------------------------------------------------------------ */
 const gateway = new braintree.BraintreeGateway({
@@ -117,6 +185,12 @@ const REQUIRE_3DS = process.env.REQUIRE_3DS === "true";
 /* ------------------------------------------------------------------ */
 const app = express();
 app.use(express.json());
+// Visibility for FraudNet (web) / Magnes (mobile) integration during the demo.
+app.use((req, _res, next) => {
+  const cmid = req.get("PayPal-Client-Metadata-Id") || (req.body && req.body.clientMetadataId);
+  if (cmid) console.log(`[cmid] ${req.method} ${req.path} ${String(cmid).slice(0, 8)}…`);
+  next();
+});
 app.use(express.static(path.join(__dirname, "public")));
 // Apple Pay domain verification: Apple fetches
 // /.well-known/apple-developer-merchantid-domain-association when you
@@ -616,6 +690,12 @@ app.post("/api/paypal/vault/pay", async (req, res) => {
 function handlePayPalError(err, res) {
   if (err instanceof ApiError) {
     console.error("PayPal ApiError:", err.statusCode, err.body);
+    let details = err.body;
+    try { details = JSON.parse(err.body); } catch (_) { /* keep raw */ }
+    return res.status(err.statusCode || 500).json({ error: "PayPal API error", details });
+  }
+  if (err.isPayPalRest) {
+    console.error("PayPal REST error:", err.statusCode, err.body);
     let details = err.body;
     try { details = JSON.parse(err.body); } catch (_) { /* keep raw */ }
     return res.status(err.statusCode || 500).json({ error: "PayPal API error", details });
@@ -1338,7 +1418,7 @@ app.delete("/api/presale/reservations/:id", async (req, res) => {
  * balance at fulfilment). PayPal approves a vaulted order without buyer
  * interaction, so a single create + capture completes it.
  */
-async function chargeVault({ vaultId, amount, description }) {
+async function chargeVault({ vaultId, amount, description, cmid }) {
   const { result } = await ordersController.createOrder({
     body: {
       intent: CheckoutPaymentIntent.Capture,
@@ -1353,7 +1433,9 @@ async function chargeVault({ vaultId, amount, description }) {
     },
     prefer: "return=representation",
     // Orders created with a payment_source require an idempotency key.
-    paypalRequestId: crypto.randomUUID()
+    paypalRequestId: crypto.randomUUID(),
+    // FraudNet / Magnes device data for PayPal Risk Services.
+    paypalClientMetadataId: cmid || undefined
   });
 
   const order = { id: result.id, status: result.status };
@@ -1368,7 +1450,8 @@ async function chargeVault({ vaultId, amount, description }) {
   if (order.status !== "COMPLETED") {
     const cap = await ordersController.captureOrder({
       id: order.id,
-      prefer: "return=representation"
+      prefer: "return=representation",
+      paypalClientMetadataId: cmid || undefined
     });
     const parsed = JSON.parse(cap.body);
     order.status = parsed.status;
@@ -1501,6 +1584,7 @@ app.post("/api/trial/setup-token", async (req, res) => {
   const product = getProduct(body.productId);
   const qty = Math.max(1, Math.min(3, parseInt(body.qty, 10) || 1));
   const s = body.shipping || {};
+  const cmid = requestClientMetadataId(req);
 
   if (!buyerId) return res.status(400).json({ error: "buyerId is required" });
   if (!product || !product.trial) {
@@ -1541,6 +1625,7 @@ app.post("/api/trial/setup-token", async (req, res) => {
       phone: String(s.phone || "").trim()
     },
     note: String(body.note || "").slice(0, 200),
+    clientMetadataId: cmid || null,
     vault: null,
     chargeOrder: null,
     createdAt: new Date().toISOString(),
@@ -1561,49 +1646,50 @@ app.post("/api/trial/setup-token", async (req, res) => {
         : `/product.html?id=${encodeURIComponent(product.id)}`;
     const sep = returnPath.includes("?") ? "&" : "?";
 
-    const { body: rawBody } = await vaultController.createSetupToken({
+    const setup = await paypalRest("/v3/vault/setup-tokens", {
+      method: "POST",
+      cmid,
+      requestId: crypto.randomUUID(),
       body: {
         customer: { id: buyerId.slice(0, 20) },
-        paymentSource: {
+        payment_source: {
           paypal: {
             description: `30-day trial — ${product.name}`,
-            usageType: "MERCHANT",
-            customerType: "CONSUMER",
-            permitMultiplePaymentTokens: true,
+            usage_type: "MERCHANT",
+            customer_type: "CONSUMER",
+            permit_multiple_payment_tokens: true,
             // The shipping address captured at trial sign-up is attached to
             // the vault setup as well, so PayPal shows the same address.
             shipping: {
-              name: { fullName: `${trial.shipping.firstName} ${trial.shipping.lastName}` },
+              name: { full_name: `${trial.shipping.firstName} ${trial.shipping.lastName}` },
               type: "SHIPPING",
               address: {
-                addressLine1: trial.shipping.streetAddress,
-                addressLine2: trial.shipping.apartment || undefined,
-                adminArea2: trial.shipping.locality,
-                adminArea1: trial.shipping.region,
-                postalCode: trial.shipping.postalCode,
-                countryCode: trial.shipping.countryCode
+                address_line_1: trial.shipping.streetAddress,
+                address_line_2: trial.shipping.apartment || undefined,
+                admin_area_2: trial.shipping.locality,
+                admin_area_1: trial.shipping.region,
+                postal_code: trial.shipping.postalCode,
+                country_code: trial.shipping.countryCode
               }
             },
             // Mobile SDKs (paypal-ios / paypal-android) need their own custom
             // scheme in the setup token, otherwise PayPal redirects to the web
             // page and the in-app authentication session never completes.
-            experienceContext: {
-              brandName: "LumenX Tactical",
+            experience_context: {
+              brand_name: "LumenX Tactical",
               locale: "en-US",
-              returnUrl: mobileScheme
+              return_url: mobileScheme
                 ? `${mobileScheme}://vault/success`
                 : `${baseUrl(req)}${returnPath}${sep}trialReturn=true`,
-              cancelUrl: mobileScheme
+              cancel_url: mobileScheme
                 ? `${mobileScheme}://vault/cancel`
                 : `${baseUrl(req)}${returnPath}${sep}trialCancel=true`,
-              vaultInstruction: VaultInstructionAction.OnPayerApproval
+              vault_instruction: "ON_PAYER_APPROVAL"
             }
           }
         }
-      },
-      paypalRequestId: crypto.randomUUID()
+      }
     });
-    const setup = JSON.parse(rawBody);
     res.status(201).json({
       trial: trialPublic(trial),
       setupToken: { id: setup.id, status: setup.status }
@@ -1630,15 +1716,17 @@ app.post("/api/trial/confirm", async (req, res) => {
     }
     if (!body.setupTokenId) return res.status(400).json({ error: "setupTokenId is required" });
 
-    const { body: tokenBody } = await vaultController.createPaymentToken({
+    const cmid = requestClientMetadataId(req) || trial.clientMetadataId || "";
+    const token = await paypalRest("/v3/vault/payment-tokens", {
+      method: "POST",
+      cmid,
+      requestId: crypto.randomUUID(),
       body: {
-        paymentSource: {
+        payment_source: {
           token: { id: body.setupTokenId, type: VaultTokenRequestType.SetupToken }
         }
-      },
-      paypalRequestId: crypto.randomUUID()
+      }
     });
-    const token = JSON.parse(tokenBody);
     const pp = (token.payment_source && token.payment_source.paypal) || {};
     const vaultRecord = {
       vaultId: token.id,
@@ -1656,7 +1744,8 @@ app.post("/api/trial/confirm", async (req, res) => {
       vaultId: vaultRecord.vaultId,
       email: vaultRecord.email,
       name: vaultRecord.name,
-      payerId: vaultRecord.payerId
+      payerId: vaultRecord.payerId,
+      clientMetadataId: cmid || null
     };
     trial.status = "TRIAL_ACTIVE";
     trial.startedAt = started.toISOString();
@@ -1692,7 +1781,8 @@ app.post("/api/trial/:id/charge", async (req, res) => {
     const order = await chargeVault({
       vaultId: trial.vault.vaultId,
       amount: trial.total,
-      description: `30-day trial purchase — ${trial.productName} × ${trial.qty}`
+      description: `30-day trial purchase — ${trial.productName} × ${trial.qty}`,
+      cmid: requestClientMetadataId(req) || trial.clientMetadataId || ""
     });
     trial.chargeOrder = order;
     if (order.status === "COMPLETED") {
@@ -1737,7 +1827,10 @@ app.post("/api/trial/:id/cancel", async (req, res) => {
     let tokenDeleted = false;
     if (trial.vault && trial.vault.vaultId) {
       try {
-        await vaultController.deletePaymentToken(trial.vault.vaultId);
+        await paypalRest(`/v3/vault/payment-tokens/${trial.vault.vaultId}`, {
+          method: "DELETE",
+          cmid: requestClientMetadataId(req) || trial.clientMetadataId || ""
+        });
         tokenDeleted = true;
       } catch (err) {
         console.warn("trial cancel: deletePaymentToken failed:", err.message);

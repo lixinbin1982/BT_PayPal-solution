@@ -27,6 +27,8 @@ targets:
         product: PayPalWebPayments
       - package: PayPal
         product: CorePayments
+      - package: PayPal
+        product: FraudProtection
 
   TrialVaultDemoUITests:
     type: bundle.ui-testing

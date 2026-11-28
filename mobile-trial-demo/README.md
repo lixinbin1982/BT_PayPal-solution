@@ -49,3 +49,27 @@ scripts/android-record.sh charge /tmp/android-charge.mp4
 # iOS: xcrun simctl io booted recordVideo + xcodebuild test -only-testing:.../DemoRecordingTests/testCharge
 scripts/make-reel2.swift spec.json         # burn subtitles / cards, concat charge + cancel clips
 ```
+
+## Risk signals — FraudNet (web) / Magnes (mobile)
+
+Vault and day-30 charge calls carry PayPal's `PayPal-Client-Metadata-Id` so Risk Services can see the device:
+
+| Platform | SDK | Where |
+|---|---|---|
+| Web | FraudNet `fb.js` (32-char CMID per session) | `public/js/fraudnet.js`, attached in `public/js/trial.js` |
+| iOS | `FraudProtection` product from `paypal-ios` (PPRiskMagnes) | `ios/Sources/ContentView.swift` — parse `correlation_id` from the JSON result |
+| Android | `com.paypal.android:fraud-protection:2.3.0` | `android/.../MainActivity.kt` — `PayPalDataCollector.collectDeviceData()` |
+
+Server side (`server.js`) accepts the header on `/api/trial/*`, stores it on the trial, and forwards it to
+`/v3/vault/setup-tokens`, `/v3/vault/payment-tokens`, order create/capture and token delete.
+The Vault endpoints don't expose the header in `@paypal/paypal-server-sdk`, so they go through a small
+`paypalRest()` helper; orders keep using the SDK.
+
+Verify with the server log:
+
+```
+[cmid] POST /api/trial/setup-token bf5188fd…
+paypalRest POST /v3/vault/setup-tokens cmid=bf5188fd…
+```
+
+Full write-up (Chinese): `docs/30-day-trial-integration-guide.zh-CN.md` §6.
