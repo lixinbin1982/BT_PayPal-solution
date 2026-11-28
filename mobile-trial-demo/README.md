@@ -4,7 +4,7 @@ Native demos of the PayPal **Vault without purchase** flow (setup token → save
 
 | Folder | Platform | SDK |
 |---|---|---|
-| `ios/` | iOS 17+ (SwiftUI, XcodeGen) | `paypal-ios` 2.0.1 — `PayPalWebCheckoutClient.vault(PayPalVaultRequest(setupTokenID:))` |
+| `ios/` | iOS 16+ (SwiftUI, XcodeGen) | `paypal-ios` 2.0.1 — `PayPalWebCheckoutClient.vault(PayPalVaultRequest(setupTokenID:))` |
 | `android/` | Android (Kotlin) | `paypal-web-payments` 2.3.0 — `PayPalWebCheckoutClient.vault(activity, PayPalWebVaultRequest(id))` |
 
 Both apps talk to the demo server in the repo root (`server.js`) at `POST /api/trial/setup-token`.
@@ -22,7 +22,7 @@ cd ios && xcodegen generate && open TrialVaultDemo.xcodeproj
 
 Android:
 ```bash
-cd android && JAVA_HOME=$(/usr/libexec/java_home -v 17) gradle assembleDebug   # needs local.properties with sdk.dir
+cd android && ./gradlew assembleDebug   # needs local.properties with sdk.dir + JDK 17
 ```
 
 ## Verified e2e (sandbox)
