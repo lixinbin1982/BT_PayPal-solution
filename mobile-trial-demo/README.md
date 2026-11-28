@@ -32,7 +32,8 @@ cd android && ./gradlew assembleDebug   # needs local.properties with sdk.dir
 
 ## Screen-recording reels (2026-11-28)
 
-`reels/ios-trial-vault-demo-cn.mp4` · `reels/android-trial-vault-demo-cn.mp4` — 1080p+/30fps, Chinese subtitles burned in.
+`reels/web-trial-vault-demo-cn.mp4` (1280×900) · `reels/ios-trial-vault-demo-cn.mp4` · `reels/android-trial-vault-demo-cn.mp4`
+— 30fps, Chinese subtitles burned in.
 
 Both demos run against the local server (`PORT=3100 node server.js` in the repo root) using the seeded trials in
 `data/trial-store.json`, so the app points at `http://localhost:3100` (iOS) / `http://10.0.2.2:3100` (Android):
