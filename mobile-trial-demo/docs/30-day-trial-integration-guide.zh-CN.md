@@ -60,6 +60,7 @@ PENDING_APPROVAL ──confirm──▶ TRIAL_ACTIVE ──charge──▶ CHARG
 | `PENDING_APPROVAL` | setup token 已建，等买家在 PayPal 授权 |
 | `TRIAL_ACTIVE` | 已拿 `vault_id`，30 天倒计时 |
 | `CHARGED` | 第 30 天扣款成功（有 order + capture id） |
+| `CHARGE_PENDING` | 扣款已提交，capture 未确认（需重试 / 查单） |
 | `CANCELLED` | 已删除付款 token，已发退货 label |
 
 ---
@@ -166,7 +167,7 @@ setup token 关键字段：
 }
 ```
 
-扣款关键字段：
+扣款关键字段（REST wire format；仓库里用 SDK 时是 camelCase：`purchaseUnits` / `paymentSource.vaultId`）：
 
 ```js
 {
@@ -174,7 +175,7 @@ setup token 关键字段：
   purchase_units: [{ amount: { currency_code: "USD", value: "219.00" } }],  // 必须字符串
   payment_source: { paypal: { vault_id: "6h7591983c074291e" } }
 }
-// 必须带 PayPal-Request-Id
+// 必须带 PayPal-Request-Id（SDK: paypalRequestId）
 ```
 
 ---
@@ -268,13 +269,13 @@ client.vault(PayPalVaultRequest(setupTokenID: setupTokenId)) { result in
 | 文件 | 作用 |
 |---|---|
 | `mobile-trial-demo/android/app/build.gradle.kts:29` | `com.paypal.android:fraud-protection:2.3.0` |
-| `.../MainActivity.kt:109` | `request()`，自动加 CMID 头 |
-| `.../MainActivity.kt:136` | `collectDeviceData()`（Magnes） |
-| `.../MainActivity.kt:179` | `startTrial()` |
-| `.../MainActivity.kt:212` | `client.vault(this, PayPalWebVaultRequest(token))` |
-| `.../MainActivity.kt:218` | `onNewIntent()` → `finishVault(intent)` |
-| `.../MainActivity.kt:230` / `250` / `269` | confirm / charge / cancel |
-| `.../AndroidManifest.xml:27` | `<data android:scheme="com.benli.trialvault" />` |
+| `mobile-trial-demo/android/app/src/main/java/com/benli/trialvault/MainActivity.kt:109` | `request()`，自动加 CMID 头 |
+| `mobile-trial-demo/android/app/src/main/java/com/benli/trialvault/MainActivity.kt:136` | `collectDeviceData()`（Magnes） |
+| `mobile-trial-demo/android/app/src/main/java/com/benli/trialvault/MainActivity.kt:179` | `startTrial()` |
+| `mobile-trial-demo/android/app/src/main/java/com/benli/trialvault/MainActivity.kt:212` | `client.vault(this, PayPalWebVaultRequest(token))` |
+| `mobile-trial-demo/android/app/src/main/java/com/benli/trialvault/MainActivity.kt:218` | `onNewIntent()` → `finishVault(intent)` |
+| `mobile-trial-demo/android/app/src/main/java/com/benli/trialvault/MainActivity.kt:230` / `250` / `269` | confirm / charge / cancel |
+| `mobile-trial-demo/android/app/src/main/AndroidManifest.xml:27` | `<data android:scheme="com.benli.trialvault" />` |
 
 ```kotlin
 when (val r = client.vault(this, PayPalWebVaultRequest(setupTokenId))) {
@@ -308,7 +309,7 @@ PayPal Risk 要用设备指纹评估这笔 vault / 扣款；缺数据会更常�
 |---|---|
 | Web | `public/js/fraudnet.js`（全文件）、`public/js/trial.js:39` `riskHeaders()` |
 | iOS | `ContentView.swift:115-127`（`FraudProtection` 产品，`ContentView.swift:3` import） |
-| Android | `MainActivity.kt:136-138`（收集）、`MainActivity.kt:114-115`（加头） |
+| Android | `mobile-trial-demo/android/app/src/main/java/com/benli/trialvault/MainActivity.kt:136-138`（收集）、`:114-115`（加头） |
 | 服务端接收 / 校验 | `server.js:136` `requestClientMetadataId()` |
 | 服务端转发 | `server.js:144` `paypalRest()`；`server.js:1421` `chargeVault(cmid)` |
 

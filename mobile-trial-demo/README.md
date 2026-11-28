@@ -9,9 +9,9 @@ Native demos of the PayPal **Vault without purchase** flow (setup token → save
 
 Both apps talk to the demo server in the repo root (`server.js`) at `POST /api/trial/setup-token`.
 
-Mobile clients must pass `platform: "mobile"` and `mobileScheme` (e.g. `sdk.ios.paypal` / `com.benli.trialvault`)
-so the setup token gets an `experience_context` whose `returnUrl` / `cancelUrl` use the app's custom scheme —
-without it PayPal redirects to the web page and the in-app authentication session never completes.
+Mobile clients must pass `mobileScheme` (e.g. `sdk.ios.paypal` / `com.benli.trialvault`) when creating the
+setup token, so its `experience_context.return_url` / `cancel_url` use the app's custom scheme — without it
+PayPal redirects to the web page and the in-app authentication session never completes.
 
 ## Run
 
@@ -22,13 +22,13 @@ cd ios && xcodegen generate && open TrialVaultDemo.xcodeproj
 
 Android:
 ```bash
-cd android && ./gradlew assembleDebug   # needs local.properties with sdk.dir
+cd android && JAVA_HOME=$(/usr/libexec/java_home -v 17) gradle assembleDebug   # needs local.properties with sdk.dir
 ```
 
 ## Verified e2e (sandbox)
 
-- iOS: vault `6xd20628rx2408403` → charge `$219` order `4TB262785R399260R` capture `2BK44512N3276424Y` COMPLETED
-- Android: vault `2fa25552eb3201142` → charge `$219` order `4MJ10760NE379633G` capture `43V34858K7246464F` COMPLETED
+- iOS: buyer `190113266-test@qq.com` → approval → charge `$219` order `9W081217JL3431118` capture `0AE52604KR831180E` COMPLETED
+- Android: buyer `190113266-test@qq.com` → approval → charge `$219` order `0HE37851X94481731` capture `5YW85984YR9957912` COMPLETED
 
 ## Screen-recording reels
 
@@ -50,7 +50,7 @@ Vault and day-30 charge calls carry PayPal's `PayPal-Client-Metadata-Id` so Risk
 |---|---|---|
 | Web | FraudNet `fb.js` (32-char CMID per session) | `public/js/fraudnet.js`, attached in `public/js/trial.js` |
 | iOS | `FraudProtection` product from `paypal-ios` (PPRiskMagnes) | `ios/Sources/ContentView.swift` — parse `correlation_id` from the JSON result |
-| Android | `com.paypal.android:fraud-protection:2.3.0` | `android/.../MainActivity.kt` — `PayPalDataCollector.collectDeviceData()` |
+| Android | `com.paypal.android:fraud-protection:2.3.0` | `android/app/src/main/java/com/benli/trialvault/MainActivity.kt` — `PayPalDataCollector.collectDeviceData()` |
 
 Server side (`server.js`) accepts the header on `/api/trial/*`, stores it on the trial, and forwards it to
 `/v3/vault/setup-tokens`, `/v3/vault/payment-tokens`, order create/capture and token delete.
