@@ -30,32 +30,17 @@ cd android && ./gradlew assembleDebug   # needs local.properties with sdk.dir
 - iOS: vault `6xd20628rx2408403` → charge `$219` order `4TB262785R399260R` capture `2BK44512N3276424Y` COMPLETED
 - Android: vault `2fa25552eb3201142` → charge `$219` order `4MJ10760NE379633G` capture `43V34858K7246464F` COMPLETED
 
-## Screen-recording reels (2026-11-28)
+## Screen-recording reels
 
-`reels/web-trial-vault-demo-cn.mp4` (1280×900) — 30fps, Chinese subtitles burned in.
+Three videos, Chinese subtitles burned in, 30 fps:
 
-**Real end-to-end (single trial, no splicing):** `reels/ios-trial-vault-real-cn.mp4` ·
-`reels/android-trial-vault-real-cn.mp4` — one continuous run each: open PayPal → approve saving the account →
-`TRIAL_ACTIVE` → simulate day 30 → `CHARGED` (real sandbox order + capture).
+| File | What it shows |
+|---|---|
+| `reels/web-trial-vault-demo-cn.mp4` | Web: product page → PayPal login → approve → trial active → day-30 charge → cancel |
+| `reels/ios-trial-vault-real-cn.mp4` | iOS: PayPal approval → TRIAL_ACTIVE → charge → CHARGED (real sandbox order/capture) |
+| `reels/android-trial-vault-real-cn.mp4` | Android: PayPal approval → TRIAL_ACTIVE → charge → CHARGED (real sandbox order/capture) |
 
-The older `ios-trial-vault-demo-cn.mp4` / `android-trial-vault-demo-cn.mp4` were stitched from two seeded
-trials (charge clip + cancel clip) and skip the PayPal approval step — kept for reference only.
-
-Both demos run against the local server (`PORT=3100 node server.js` in the repo root) using the seeded trials in
-`data/trial-store.json`, so the app points at `http://localhost:3100` (iOS) / `http://10.0.2.2:3100` (Android):
-
-- iOS: `TRIAL_BASE_URL` / `TRIAL_BUYER_ID` env vars (simctl `SIMCTL_CHILD_*`)
-- Android: `--es base_url ... --es buyer_id ...` intent extras
-
-Pipeline:
-
-```bash
-scripts/demo-reset.py                      # reset seeded trials to TRIAL_ACTIVE
-scripts/server-restart.sh                  # restart local server on :3100
-scripts/android-record.sh charge /tmp/android-charge.mp4
-# iOS: xcrun simctl io booted recordVideo + xcodebuild test -only-testing:.../DemoRecordingTests/testCharge
-scripts/make-reel2.swift spec.json         # burn subtitles / cards, concat charge + cancel clips
-```
+Both mobile reels are single continuous runs (no splicing) against the local demo server with real PayPal sandbox calls.
 
 ## Risk signals — FraudNet (web) / Magnes (mobile)
 
