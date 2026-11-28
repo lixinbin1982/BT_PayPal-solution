@@ -11,6 +11,7 @@
 		30718FBDC4D7D405276D3B16 /* PayPalWebPayments in Frameworks */ = {isa = PBXBuildFile; productRef = C65AA6EA8050CEF3398F25C3 /* PayPalWebPayments */; };
 		47D74959C5113ACFAF88BB37 /* TrialUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70C074961197BEEAB02274EC /* TrialUITests.swift */; };
 		495727F970CA38EBD1BE98E2 /* FraudProtection in Frameworks */ = {isa = PBXBuildFile; productRef = 968B4A299AE8328AA88E467E /* FraudProtection */; };
+		4FE70E6671023196EE362417 /* RealFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B112A2A8D4B3C63BC202B2D1 /* RealFlowTests.swift */; };
 		5BE19DCC223245575930B2DA /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B19CC483256EF2ADEF5B8F5 /* ContentView.swift */; };
 		BB101D55DE621A2088DEEBB1 /* CorePayments in Frameworks */ = {isa = PBXBuildFile; productRef = 3987A8695BDB1EBA1CBF741C /* CorePayments */; };
 		D9DC706E67C58B825CF64264 /* TrialVaultDemoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 250E5CA6BC72227907098D57 /* TrialVaultDemoApp.swift */; };
@@ -32,6 +33,7 @@
 		70C074961197BEEAB02274EC /* TrialUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrialUITests.swift; sourceTree = "<group>"; };
 		7B19CC483256EF2ADEF5B8F5 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		9C3B85CC307180518BE830AF /* DemoRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoRecordingTests.swift; sourceTree = "<group>"; };
+		B112A2A8D4B3C63BC202B2D1 /* RealFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealFlowTests.swift; sourceTree = "<group>"; };
 		EE66A41C7E150754B17E2E1B /* TrialVaultDemo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TrialVaultDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -80,6 +82,7 @@
 			isa = PBXGroup;
 			children = (
 				9C3B85CC307180518BE830AF /* DemoRecordingTests.swift */,
+				B112A2A8D4B3C63BC202B2D1 /* RealFlowTests.swift */,
 				70C074961197BEEAB02274EC /* TrialUITests.swift */,
 			);
 			path = UITests;
@@ -170,6 +173,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1C138B5F7379395A7EC2C219 /* DemoRecordingTests.swift in Sources */,
+				4FE70E6671023196EE362417 /* RealFlowTests.swift in Sources */,
 				47D74959C5113ACFAF88BB37 /* TrialUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
