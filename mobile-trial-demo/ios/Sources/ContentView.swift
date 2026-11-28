@@ -29,7 +29,8 @@ final class TrialModel: ObservableObject {
     @Published var detail = ""
     @Published var logs: [String] = []
 
-    let baseURL = URL(string: "https://lumenx.benlidemo.com")!
+    /// Override with TRIAL_BASE_URL (e.g. http://localhost:3100) for local demos.
+    let baseURL = URL(string: ProcessInfo.processInfo.environment["TRIAL_BASE_URL"] ?? "https://lumenx.benlidemo.com")!
     let buyerId: String
 
     private var clientID: String?
@@ -38,7 +39,9 @@ final class TrialModel: ObservableObject {
     private var pending: (trialId: String, setupTokenId: String)?
 
     init() {
-        if let saved = UserDefaults.standard.string(forKey: "buyerId") {
+        if let forced = ProcessInfo.processInfo.environment["TRIAL_BUYER_ID"], !forced.isEmpty {
+            buyerId = forced
+        } else if let saved = UserDefaults.standard.string(forKey: "buyerId") {
             buyerId = saved
         } else {
             let id = "ios-" + String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(10))

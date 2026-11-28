@@ -7,6 +7,7 @@
         android:allowBackup="true"
         android:label="Trial Vault"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
 
         <activity

@@ -31,7 +31,10 @@ import java.util.UUID
  */
 class MainActivity : AppCompatActivity() {
 
-    private val base = "https://lumenx.benlidemo.com"
+    // Override with `adb shell am start ... --es base_url http://10.0.2.2:3100` for local demos.
+    private val base: String by lazy {
+        intent?.getStringExtra("base_url") ?: "https://lumenx.benlidemo.com"
+    }
     private val scheme = "com.benli.trialvault"
 
     private lateinit var statusView: TextView
@@ -50,7 +53,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("demo", MODE_PRIVATE)
-        buyerId = prefs.getString("buyerId", null)
+        buyerId = intent?.getStringExtra("buyer_id")
+            ?: prefs.getString("buyerId", null)
             ?: ("android-" + UUID.randomUUID().toString().take(8)).also {
                 prefs.edit().putString("buyerId", it).apply()
             }

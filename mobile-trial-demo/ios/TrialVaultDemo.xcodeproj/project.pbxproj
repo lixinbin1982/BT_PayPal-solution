@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1C138B5F7379395A7EC2C219 /* DemoRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C3B85CC307180518BE830AF /* DemoRecordingTests.swift */; };
 		30718FBDC4D7D405276D3B16 /* PayPalWebPayments in Frameworks */ = {isa = PBXBuildFile; productRef = C65AA6EA8050CEF3398F25C3 /* PayPalWebPayments */; };
 		47D74959C5113ACFAF88BB37 /* TrialUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70C074961197BEEAB02274EC /* TrialUITests.swift */; };
 		5BE19DCC223245575930B2DA /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B19CC483256EF2ADEF5B8F5 /* ContentView.swift */; };
@@ -29,6 +30,7 @@
 		2A94D4D3C8E76C683086D5DD /* TrialVaultDemoUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TrialVaultDemoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		70C074961197BEEAB02274EC /* TrialUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrialUITests.swift; sourceTree = "<group>"; };
 		7B19CC483256EF2ADEF5B8F5 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		9C3B85CC307180518BE830AF /* DemoRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoRecordingTests.swift; sourceTree = "<group>"; };
 		EE66A41C7E150754B17E2E1B /* TrialVaultDemo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TrialVaultDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -75,6 +77,7 @@
 		420C14A533E7BEF953209DFD /* UITests */ = {
 			isa = PBXGroup;
 			children = (
+				9C3B85CC307180518BE830AF /* DemoRecordingTests.swift */,
 				70C074961197BEEAB02274EC /* TrialUITests.swift */,
 			);
 			path = UITests;
@@ -163,6 +166,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1C138B5F7379395A7EC2C219 /* DemoRecordingTests.swift in Sources */,
 				47D74959C5113ACFAF88BB37 /* TrialUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
