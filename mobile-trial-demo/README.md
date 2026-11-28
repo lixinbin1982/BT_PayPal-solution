@@ -32,8 +32,14 @@ cd android && ./gradlew assembleDebug   # needs local.properties with sdk.dir
 
 ## Screen-recording reels (2026-11-28)
 
-`reels/web-trial-vault-demo-cn.mp4` (1280×900) · `reels/ios-trial-vault-demo-cn.mp4` · `reels/android-trial-vault-demo-cn.mp4`
-— 30fps, Chinese subtitles burned in.
+`reels/web-trial-vault-demo-cn.mp4` (1280×900) — 30fps, Chinese subtitles burned in.
+
+**Real end-to-end (single trial, no splicing):** `reels/ios-trial-vault-real-cn.mp4` ·
+`reels/android-trial-vault-real-cn.mp4` — one continuous run each: open PayPal → approve saving the account →
+`TRIAL_ACTIVE` → simulate day 30 → `CHARGED` (real sandbox order + capture).
+
+The older `ios-trial-vault-demo-cn.mp4` / `android-trial-vault-demo-cn.mp4` were stitched from two seeded
+trials (charge clip + cancel clip) and skip the PayPal approval step — kept for reference only.
 
 Both demos run against the local server (`PORT=3100 node server.js` in the repo root) using the seeded trials in
 `data/trial-store.json`, so the app points at `http://localhost:3100` (iOS) / `http://10.0.2.2:3100` (Android):
