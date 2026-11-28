@@ -308,7 +308,7 @@ PayPal Risk 要用设备指纹评估这笔 vault / 扣款；缺数据会更常�
 | 端 | 位置 |
 |---|---|
 | Web | `public/js/fraudnet.js`（全文件）、`public/js/trial.js:39` `riskHeaders()` |
-| iOS | `ContentView.swift:115-127`（`FraudProtection` 产品，`ContentView.swift:3` import） |
+| iOS | `mobile-trial-demo/ios/Sources/ContentView.swift:115-127`（`FraudProtection` 产品）、`:3` import |
 | Android | `mobile-trial-demo/android/app/src/main/java/com/benli/trialvault/MainActivity.kt:136-138`（收集）、`:114-115`（加头） |
 | 服务端接收 / 校验 | `server.js:136` `requestClientMetadataId()` |
 | 服务端转发 | `server.js:144` `paypalRest()`；`server.js:1421` `chargeVault(cmid)` |
